@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Stock">
+<title>Warehouse Stock</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@600&display=swap">
+<style>
+:root{--y:#ffd400;--k:#111;--g:#f3f3ef;--line:#dcdcd6;--mut:#5d5d58;--red:#c62d1f;--grn:#1d7a3a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#e5e5e0}
+body{font-family:Barlow,system-ui,-apple-system,sans-serif;color:var(--k);-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+#shell{max-width:560px;margin:0 auto;min-height:100%;background:#fff;display:flex;flex-direction:column}
+header{background:var(--k);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header .back{background:none;border:0;color:#fff;padding:6px;margin:-6px 0 -6px -6px;display:flex}
+header .eb{font-size:12px;color:#9ca3af;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+header h1{margin:2px 0 0;font:700 26px/1.05 "Barlow Condensed",Barlow,sans-serif}
+header .pill{background:var(--y);color:var(--k);font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
+header .who{background:none;border:1px solid #444;color:#ccc;border-radius:999px;font-size:12px;padding:4px 10px}
+.tape{height:10px;background:repeating-linear-gradient(-45deg,var(--y) 0 14px,var(--k) 14px 28px);position:sticky;top:0;z-index:4}
+main{flex:1;padding:16px 16px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+h2{margin:0;font:700 34px/1.05 "Barlow Condensed",Barlow,sans-serif}
+.sub{margin:-4px 0 4px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.seg{min-height:50px;border-radius:10px;border:2px solid var(--line);background:#fff;font-weight:600;font-size:16px}
+.seg[aria-pressed=true]{background:var(--k);border-color:var(--k);color:#fff}
+.big{background:var(--y);color:var(--k);border:0;border-radius:18px;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%}
+.big b{font:700 30px "Barlow Condensed",Barlow,sans-serif}
+.big span{font-size:15px;font-weight:500}
+.btn{border-radius:14px;padding:14px;font-size:17px;font-weight:700;min-height:54px;border:2px solid var(--k);background:#fff;color:var(--k);width:100%}
+.btn.y{background:var(--y)}
+.btn.k{background:var(--k);color:#fff}
+.btn.red{color:var(--red);border-color:var(--red)}
+.btn.dash{border:1px dashed #9ca3af;font-weight:600;color:#374151}
+.link{background:none;border:0;text-decoration:underline;font-size:15px;min-height:40px;color:var(--k)}
+.tile{display:flex;flex-direction:column;align-items:flex-start;background:#fff;border:2px solid var(--k);border-radius:14px;padding:10px 14px;min-height:62px;font-size:17px;font-weight:700;text-align:left}
+.tile small{font-size:13px;font-weight:600;color:var(--mut)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:var(--g);border:2px solid transparent;border-radius:14px;padding:12px 14px;min-height:60px;width:100%}
+.row .t{display:block;font-weight:700;font-size:16px}
+.row .s{display:block;font-size:13px;color:var(--mut)}
+.row .b{font-size:13px;font-weight:600;color:var(--mut);white-space:nowrap}
+.lbl{font-size:14px;font-weight:600}
+.lbl i{font-style:normal;font-weight:400;color:var(--mut)}
+.in{font-size:17px;padding:12px 14px;border:2px solid var(--line);border-radius:10px;background:#fff;min-height:50px;width:100%}
+.in:focus{outline:none;border-color:var(--k)}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:600}
+.small{font-size:13px;color:var(--mut);font-weight:600}
+.note{font-size:14px;color:var(--mut);margin:0}
+.warn{margin:0;border:2px solid var(--red);border-radius:10px;padding:10px 12px;font-size:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{background:#fff;border:2px solid var(--line);border-radius:999px;padding:8px 14px;font-size:15px;font-weight:600;min-height:40px}
+.chip[aria-pressed=true]{background:var(--k);border-color:var(--k);color:#fff}
+.card{display:flex;gap:14px;align-items:center;background:var(--g);border-radius:14px;padding:12px}
+.qr{background:#fff;padding:5px;flex:none;line-height:0}
+.qr svg{display:block}
+.line{background:var(--g);border:2px solid var(--g);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.line.bad{border-color:#fca5a5}
+.step{width:46px;height:46px;border-radius:12px;border:2px solid var(--k);background:#fff;font-size:22px;font-weight:700}
+.qty{min-width:64px;width:76px;text-align:center;font:700 28px "Barlow Condensed",Barlow,sans-serif;border:0;background:transparent;padding:0}
+.x{background:none;border:0;color:#6b7280;padding:4px;align-self:flex-start}
+.table{border:2px solid var(--k);border-radius:12px;overflow:hidden;font-size:14px}
+.table .h,.table .r{display:grid;grid-template-columns:1fr 46px 46px 46px 70px;gap:4px;padding:8px 10px;align-items:center}
+.table .h{background:var(--k);color:#fff;font-weight:600;font-size:12px}
+.table .r{border-top:1px solid var(--line)}
+.table .n{text-align:right}
+.table .tot{display:flex;justify-content:space-between;padding:10px;background:var(--y);font-weight:700;font-size:16px}
+.foot{position:sticky;bottom:0;background:#fff;border-top:1px solid #e5e7eb;padding:12px 16px calc(14px + env(safe-area-inset-bottom));margin:0 -16px -24px}
+#toast{pointer-events:none;position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--k);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:300;display:none;max-width:90vw}
+/* login */
+#login{position:fixed;inset:0;background:#fff;z-index:100;display:none;flex-direction:column}
+#login form{padding:24px 20px;display:flex;flex-direction:column;gap:10px;max-width:420px;margin:0 auto;width:100%}
+/* live camera */
+#cam{position:fixed;inset:0;background:#000;z-index:200;display:none;flex-direction:column}
+#cam.on{display:flex}
+#cam .vw{position:relative;flex:1;min-height:0;overflow:hidden}
+#cam video{width:100%;height:100%;object-fit:cover;display:block}
+#cam .frame{position:absolute;left:50%;top:46%;width:min(66vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);border:4px solid var(--y);border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none}
+#cam .frame.hit{border-color:#22c55e}
+#cam .hint{position:absolute;left:0;right:0;bottom:14px;text-align:center;color:#fff;font:600 17px Barlow,sans-serif;text-shadow:0 1px 3px #000;padding:0 16px}
+#cam .bar{background:#111;color:#fff;padding:12px 16px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+#cam .last{font-size:15px;min-height:20px}
+#cam .last b{color:var(--y)}
+#cam .bar button{background:var(--y);color:#111;border:0;border-radius:12px;padding:14px;font:700 18px Barlow,sans-serif;min-height:52px;width:100%}
+#cam .top{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between}
+#cam .top span{background:var(--y);color:#111;font-weight:700;padding:6px 12px;border-radius:999px}
+/* label printing */
+#print{display:none}
+@media print{
+  @page{size:102mm 51mm;margin:0}
+  body *{visibility:hidden}
+  #print,#print *{visibility:visible}
+  #print{display:block;position:absolute;left:0;top:0}
+  #print .lab{width:102mm;height:51mm;display:flex;align-items:center;gap:4mm;padding:3mm 4mm;page-break-after:always;overflow:hidden;font-family:Arial,sans-serif;color:#000}
+  #print .lab svg{width:44mm;height:44mm;flex:none}
+  #print .lab .c{font:700 9mm/1 Arial,sans-serif;letter-spacing:.3mm}
+  #print .lab .n{font-size:4.2mm;line-height:1.15;margin-top:2mm;max-height:14mm;overflow:hidden}
+  #print .lab .s{font-size:3.4mm;margin-top:1.5mm}
+}
+</style>
+</head>
+<body>
+<div id="shell">
+  <header id="hdr"></header>
+  <div class="tape" aria-hidden="true"></div>
+  <main id="app"><p class="note">Loading…</p></main>
+</div>
+
+<div id="login">
+  <header><div style="flex:1"><div class="eb">Warehouse Stock</div><h1>Sign in</h1></div></header>
+  <div class="tape" aria-hidden="true"></div>
+  <form id="loginform">
+    <label class="lbl" for="em">Email</label><input class="in" id="em" type="email" autocomplete="username" required>
+    <label class="lbl" for="pw">Password</label><input class="in" id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn y" style="margin-top:8px">Sign in</button>
+    <p class="note" id="loginmsg"></p>
+  </form>
+</div>
+
+<div id="cam" role="dialog" aria-label="Live scanner">
+  <div class="vw"><video id="vid" playsinline muted autoplay></video><div class="frame" id="frame"></div>
+    <div class="top"><span id="camwhat">Scan</span></div>
+    <div class="hint" id="camhint">Point at the QR label</div></div>
+  <div class="bar"><div class="last" id="camlast"></div><button type="button" id="camdone">Done</button></div>
+</div>
+<input type="file" id="photo" accept="image/*" capture="environment" hidden>
+<div id="toast" role="status"></div>
+<div id="print" aria-hidden="true"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="config.js"></script>
+<script>
+'use strict';
+// ---------- helpers ----------
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (n) => { n = +n || 0; return Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 }); };
+const money = (n) => '$' + (+n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+function toast(t, ms = 2600) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = 'none'), ms); }
+const ICON = {
+  back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
+  scan: '<svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><path d="M7 8h3v3H7zM14 8h3v3h-3zM7 14h3v3H7zM14 14h3"/></svg>',
+  x: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  check: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>',
+};
+function qrSvg(text, px) {
+  try {
+    const q = qrcode(0, 'M'); q.addData(String(text || ' ')); q.make();
+    const n = q.getModuleCount(); let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
+    return '<svg viewBox="-2 -2 ' + (n + 4) + ' ' + (n + 4) + '" width="' + px + '" height="' + px + '" shape-rendering="crispEdges" aria-hidden="true"><rect x="-2" y="-2" width="' + (n + 4) + '" height="' + (n + 4) + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+  } catch (e) { return ''; }
+}
+
+// ---------- part-number suggestion (CED style) ----------
+function suggestCode(name, sizeText, taken) {
+  const PH = [
+    ['non metallic liquid tight connector','NMLTC'],['liquid tight connector','NMLTC'],['non metallic liquid tight','NMLT'],['liquid tight','NMLT'],['nmlt','NMLT'],
+    ['pvc terminal adapter','TA'],['terminal adapter','TA'],['male adapter','MA'],['pvc connector','TA'],['pvc conn','TA'],
+    ['pvc coupling','PC'],['pvc coup','PC'],['pvc coups','PC'],['pvc 90','P90'],['pvc elbow','P90'],['pvc lb','LB'],['lb','LB'],['pvc strap','PS'],['pvc straps','PS'],['pvc box','PJB'],['pvc','PVC'],
+    ['plastic bushing','PB'],['bushing','PB'],
+    ['emt connector','EC'],['emt conn','EC'],['emt coupling','ECP'],['emt strap','ES'],['emt','EMT'],
+    ['flex connector','FLXC'],['flex conn','FLXC'],['flex 90','FLX90'],['flex','FLX'],['carflex','CF'],
+    ['romex connector','RC'],['romex conn','RC'],['mc connector','MCC'],['mc conn','MCC'],['mc strap','MCS'],
+    ['nm b','NM'],['nm','NM'],['romex','NM'],['mc cable','MC'],['mc','MC'],['uf','UF'],['thhn','THHN'],['ser','SER'],['seu','SEU'],
+    ['offset nipple','OSN'],['nipple','NIP'],['locknut','LN'],['lock nut','LN'],['reducing washer','RW'],['rigid','RIG'],['galvanized conduit','RIG'],
+    ['ground rod clamp','GRC'],['ground rod','GR'],['ground clamp','GC'],
+    ['gfci','GF'],['gfi','GF'],['afci','AF'],['arc fault','AF'],['breaker','BR'],
+    ['decora plate','DPL'],['blank plate','BL'],['plate','PL'],['blank','BL'],
+    ['cut in','CI'],['old work box','CI'],['new construction box','NC'],['new work box','NC'],['mud ring','MR'],
+    ['4 square deep','4SQD'],['4 square','4SQ'],['handy box','HB'],['octagon box','OCT'],['fan box','FANBX'],['floor box','FB'],
+    ['single pole switch','SP'],['3 way switch','SW3W'],['4 way switch','SW4W'],['switch','SW'],
+    ['duplex receptacle','R'],['receptacle','R'],['outlet','R'],['dimmer','DM'],
+    ['wire nut','WN'],['wire connector','WN'],['zip tie','ZT'],['cable tie','ZT'],['staples','STPL'],['staple','STPL'],
+    ['strap','ST'],['straps','ST'],['screw','SCR'],['screws','SCR'],['anchor','ANC'],['tape','TAPE'],['led can','CAN'],['can','CAN'],
+  ].sort((a, b) => b[0].split(' ').length - a[0].split(' ').length);
+  const COLORS = { black: 'BK', white: 'W', red: 'R', green: 'G', blue: 'BL', gray: 'GY', grey: 'GY', ivory: 'I', almond: 'A' };
+  const STOP = new Set(['and','or','w','with','for','the','of','a','in','inch','type','sch','schedule','40','degree','deg','die','cast','steel']);
+  const sizeOf = (t) => {
+    t = t.replace(/["”]/g, '').replace(/^#/, ''); let m;
+    if ((m = t.match(/^(\d+)-(\d)\/(\d)$/))) return m[1] + m[2] + m[3];
+    if ((m = t.match(/^(\d+)\/(\d+)$/))) return m[1] + m[2];
+    if ((m = t.match(/^(\d+)(a|amp|amps)$/))) return m[1];
+    if ((m = t.match(/^(\d+)g$/))) return m[1];
+    if (/^\d+$/.test(t)) return t;
+    return null;
+  };
+  let words = String(name || '').toLowerCase().replace(/[(),]/g, ' ').replace(/\b(\d+)\s+(\d\/\d)/g, '$1-$2').replace(/-(?=[a-z])/g, ' ').split(/\s+/).filter(Boolean);
+  let sizes = [], color = '', abbr = '';
+  words = words.reduce((o, w) => { if (w === 'gang' && o.length && /^\d$/.test(o[o.length - 1])) { o[o.length - 1] += 'g'; return o; } o.push(w); return o; }, []);
+  const rest = [];
+  for (const w of words) { const z = sizeOf(w); if (z !== null && !/^\d+$/.test(w)) sizes.push(z); else rest.push(w); }
+  const used = new Set();
+  for (const [ph, ab] of PH) {
+    const p = ph.split(' ');
+    for (let i = 0; i + p.length <= rest.length; i++) {
+      if (p.every((x, k) => rest[i + k] === x) && ![...Array(p.length).keys()].some((k) => used.has(i + k))) { abbr = ab; p.forEach((_, k) => used.add(i + k)); break; }
+    }
+    if (abbr) break;
+  }
+  const left = rest.filter((_, i) => !used.has(i));
+  for (const w of left) {
+    if (COLORS[w]) { color = COLORS[w]; continue; }
+    if (/^\d+$/.test(w)) { sizes.push(w); continue; }
+    if (STOP.has(w)) continue;
+    if (!abbr) abbr += 'X';
+  }
+  if (!abbr || abbr === 'X') abbr = left.filter((w) => !STOP.has(w) && !COLORS[w] && !/^\d+$/.test(w)).map((w) => (w.length <= 3 ? w : w[0])).join('').toUpperCase().slice(0, 8) || 'NEW';
+  else abbr = abbr.replace(/X+$/, '');
+  if (sizeText && sizeText.trim()) { sizes = []; for (const t of sizeText.trim().toLowerCase().split(/\s+/)) { const z = sizeOf(t); if (z) sizes.push(z); } }
+  let code = (abbr + sizes.join('') + color).toUpperCase();
+  const base = code; const T = taken instanceof Set ? taken : new Set((taken || []).map((c) => String(c).toUpperCase()));
+  for (const x of 'BCDEFGHJKLMNPQRSTUVWXYZ') { if (!T.has(code)) break; code = base + x; }
+  const detected = (String(name).match(/#\d+|\d+(?:[- ]\d\/\d|\/\d+)"?|\d+"|\b\d+\s?(?:a|amp)\b|\b\d\s?(?:g|gang)\b/gi) || []).join(' ');
+  return { code, detected };
+}
+function jobCodeFor(name) {
+  const n = String(name || '');
+  const base = 'JOB-' + ((n.match(/\d{2,}/) || [])[0] || n.toUpperCase().replace(/[^A-Z0-9 ]/g, '').split(/\s+/).filter(Boolean).map((w) => w.slice(0, 3)).join('').slice(0, 8) || '');
+  if (base === 'JOB-') return '';
+  let c = base; for (let k = 1; jobs.some((j) => j.code === c) || items.some((i) => i.code === c); k++) c = base + String.fromCharCode(65 + k);
+  return c;
+}
+
+// ---------- data ----------
+const cfg = window.WAREHOUSE_CONFIG || {};
+let sb = null, me = null, myName = '';
+let items = [], jobs = [], jobTx = [];
+const S = { screen: 'home', sel: 'out', mode: null, target: null, jobId: null, supplier: '', po: '', cart: [], jobQ: '', catQ: '', catOpen: null, catEdit: null, lowOnly: false,
+  kind: 'job', fromJobs: false, fromUnknown: null, retTo: null, nm: { name: '', size: null, unit: 'pcs', shelf: '', code: null }, jb: { name: '', addr: '', shelf: '', code: null },
+  printed: false, saved: null, lastBatch: null, doneJob: null, doneLines: [], delArm: false, exported: null, busy: false, unknown: null, job: null };
+
+const byCode = (c) => { const k = String(c || '').trim().toUpperCase(); if (!k) return null; return items.find((i) => i.code.toUpperCase() === k) || items.find((i) => (i.old_codes || []).some((o) => String(o).toUpperCase() === k)) || null; };
+const jobByCode = (c) => { const k = String(c || '').trim().toUpperCase(); return jobs.find((j) => j.code.toUpperCase() === k) || null; };
+const takenSet = () => { const t = new Set(); items.forEach((i) => { t.add(i.code.toUpperCase()); (i.old_codes || []).forEach((o) => t.add(String(o).toUpperCase())); }); jobs.forEach((j) => t.add(j.code.toUpperCase())); return t; };
+const lowItems = () => items.filter((i) => i.min_qty != null && +i.qty < +i.min_qty);
+const step = (it) => (it && it.unit === 'ft' ? 25 : 1);
+
+async function fetchAll(table, cols, build) {
+  const out = []; const size = 1000;
+  for (let from = 0; ; from += size) {
+    let q = sb.from(table).select(cols).range(from, from + size - 1);
+    if (build) q = build(q);
+    const { data, error } = await q; if (error) throw error;
+    out.push(...data); if (data.length < size) break;
+  }
+  return out;
+}
+async function loadItems() { items = await fetchAll('items', 'id,name,code,old_codes,qb,price,cost,unit,loc,qty,min_qty', (q) => q.order('code')); }
+async function loadJobs() { jobs = await fetchAll('jobs', '*', (q) => q.order('created_at', { ascending: false })); }
+async function loadJobTx() { jobTx = jobs.length ? await fetchAll('tx', 'item,code,name,unit,kind,n,cond,job_id', (q) => q.not('job_id', 'is', null)) : []; }
+function jobSummary(jobId) {
+  const m = {};
+  jobTx.filter((t) => t.job_id === jobId).forEach((t) => {
+    const k = t.item || t.code; const r = m[k] || (m[k] = { item: t.item, code: t.code, name: t.name, unit: t.unit, sent: 0, back: 0, scrap: 0 });
+    if (t.kind === 'out') r.sent += +t.n; else if (t.kind === 'return') { if (t.cond === 'scrap') r.scrap += +t.n; else r.back += +t.n; }
+  });
+  return Object.values(m).map((r) => { const it = items.find((i) => i.id === r.item); const cost = it && it.cost != null ? +it.cost : null; const used = Math.max(0, r.sent - r.back); return { ...r, code: it ? it.code : r.code, name: it ? it.name : r.name, used, cost, total: cost == null ? null : used * cost }; })
+    .sort((a, b) => a.code.localeCompare(b.code));
+}
+const stillOut = (jobId, itemId) => { const r = jobSummary(jobId).find((x) => x.item === itemId); return r ? Math.max(0, r.sent - r.back - r.scrap) : 0; };
+let reloadT = null;
+function liveUpdates() {
+  sb.channel('stock').on('postgres_changes', { event: '*', schema: 'public' }, () => { clearTimeout(reloadT); reloadT = setTimeout(async () => { try { await loadItems(); await loadJobs(); await loadJobTx(); softRender(); } catch (e) {} }, 400); }).subscribe();
+}
+
+// ---------- screens ----------
+const MODES = { receive: 'Receive', return: 'Return', out: 'Check out', count: 'Count' };
+const SUBS = { out: 'Pick the job, then scan', return: 'Pick the job, then scan leftovers', receive: 'Pick the supplier, then scan', count: 'Pick a shelf, then scan', label: 'For a job box or new material' };
+const VERB = { out: 'Check out', return: 'Return', receive: 'Receive', count: 'Save count of' };
+
+function header() {
+  const job = jobs.find((j) => j.id === S.job);
+  const H = {
+    home: ['Warehouse Stock', 'Scan'],
+    setup: [MODES[S.mode] || '', { out: 'Which job is it for?', return: 'Which job is it from?', receive: 'What came in?', count: 'What are you counting?' }[S.mode]],
+    scan: [(MODES[S.mode] || '') + ' · scan items', S.target || ''],
+    done: [MODES[S.mode] || '', 'Done'],
+    label: [S.fromJobs ? 'Jobs' : S.fromUnknown ? 'Not in the system yet' : 'Job or material?', S.fromJobs ? 'New job' : 'New QR label'],
+    saved: ['Saved', 'Label made'],
+    jobs: ['Warehouse Stock', 'Jobs'],
+    job: ['Job folder', job ? job.name : 'Job'],
+    catalog: ['Warehouse Stock', S.lowOnly ? 'Low on stock' : 'Material list'],
+  }[S.screen] || ['', ''];
+  const back = S.screen !== 'home';
+  $('#hdr').innerHTML = (back ? '<button class="back" data-a="back" aria-label="Back">' + ICON.back + '</button>' : '') +
+    '<div style="flex:1;min-width:0"><div class="eb">' + esc(H[0]) + '</div><h1>' + esc(H[1]) + '</h1></div>' +
+    (S.mode && ['setup', 'scan', 'done'].includes(S.screen) ? '<span class="pill">' + esc((MODES[S.mode] || '').toUpperCase()) + '</span>' : '') +
+    (S.screen === 'home' ? '<button class="who" data-a="signout" title="Sign out">' + esc(myName) + ' · Sign out</button>' : '');
+}
+
+const V = {};
+V.home = () => {
+  const low = lowItems().length;
+  return '<h2>Scan material</h2><p class="sub">Pick what you\'re doing, then tap the yellow button.</p>' +
+    '<div class="grid2">' + ['receive', 'return', 'out', 'count'].map((k) => '<button class="seg" data-a="sel" data-v="' + k + '" aria-pressed="' + (S.sel === k) + '">' + MODES[k] + '</button>').join('') +
+    '<button class="seg" style="grid-column:1/-1" data-a="sel" data-v="label" aria-pressed="' + (S.sel === 'label') + '">New QR label</button></div>' +
+    '<button class="big" data-a="go">' + ICON.scan + '<b>' + (S.sel === 'label' ? 'Make a QR label' : 'Start: ' + MODES[S.sel].toLowerCase()) + '</b><span>' + SUBS[S.sel] + '</span></button>' +
+    '<div class="grid2"><button class="tile" data-a="jobs">Jobs<small>' + jobs.length + ' open</small></button><button class="tile" data-a="catalog">Material list<small>' + items.length + ' items</small></button></div>' +
+    '<button class="row" style="background:#fff;border-top:1px solid var(--line);border-radius:0;min-height:48px;padding:12px 2px 0" data-a="low">' +
+    (low ? '<span><b style="color:var(--red)">' + low + ' item' + (low > 1 ? 's' : '') + ' low</b> on stock</span><span class="pill" style="background:var(--y);padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600">Reorder list</span>' : '<span class="note">Nothing is below its minimum.</span><span></span>') + '</button>';
+};
+
+V.setup = () => {
+  if (S.mode === 'out' || S.mode === 'return') {
+    const q = S.jobQ.trim().toLowerCase();
+    const list = jobs.filter((j) => !q || (j.name + ' ' + j.code + ' ' + (j.addr || '')).toLowerCase().includes(q));
+    const rows = list.map((j) => { const out = jobSummary(j.id).filter((r) => r.sent - r.back - r.scrap > 0).length; return '<button class="row" data-a="pickjob" data-v="' + j.id + '"><span><span class="t">' + esc(j.name) + '</span><span class="s mono">' + esc(j.code) + (j.addr ? ' · ' + esc(j.addr) : '') + '</span></span><span class="b">' + (out ? out + ' item' + (out > 1 ? 's' : '') + ' out' : '') + '</span></button>'; }).join('');
+    return '<label class="lbl" for="jobq">Search or type a job</label><input class="in" id="jobq" data-in="jobQ" value="' + esc(S.jobQ) + '" placeholder="Job # or customer" autocomplete="off">' +
+      '<div id="joblist" style="display:flex;flex-direction:column;gap:8px">' + V.jobPick(rows, q) + '</div>' +
+      '<button class="btn dash" data-a="scanjob">Scan the job box label instead</button>' +
+      '<button class="btn dash" data-a="shop">No job: shop / truck stock</button>';
+  }
+  if (S.mode === 'receive') {
+    const recent = [...new Set(['CED', 'Store pickup'].concat(JSON.parse(localStorage.getItem('suppliers') || '[]')))].slice(0, 6);
+    return '<div class="lbl">Supplier</div><div class="chips">' + recent.map((n) => '<button class="chip" data-a="supplier" data-v="' + esc(n) + '" aria-pressed="' + (S.supplier === n) + '">' + esc(n) + '</button>').join('') + '</div>' +
+      '<input class="in" id="supq" data-in="supplier" value="' + esc(S.supplier) + '" placeholder="Or type the supplier">' +
+      '<label class="lbl" for="po" style="margin-top:6px">PO or packing slip # <i>(optional)</i></label><input class="in" id="po" data-in="po" value="' + esc(S.po) + '" placeholder="e.g. PO 2291">' +
+      '<p class="note">Lets you match what came in against the order and the invoice later.</p>' +
+      '<button class="btn y" data-a="startrec">Start scanning</button>';
+  }
+  if (S.mode === 'count') {
+    const sh = {}; items.forEach((i) => { if (i.loc) sh[i.loc] = (sh[i.loc] || 0) + 1; });
+    const shelves = Object.keys(sh).sort();
+    return '<p class="note">Count one shelf at a time, a few shelves a week. You never have to shut down for a full inventory.</p>' +
+      (shelves.length ? '<div class="small">Shelves</div>' + shelves.map((s) => '<button class="row" data-a="pickshelf" data-v="' + esc(s) + '"><span><span class="t">' + esc(s) + '</span><span class="s">' + sh[s] + ' items</span></span></button>').join('') : '<p class="note">Shelves show up here once items have a shelf set (Material list, tap an item, Edit).</p>') +
+      '<button class="btn dash" data-a="spot">Count any item (scan as you go)</button>';
+  }
+  return '';
+};
+V.jobPick = (rows, q) => (rows || (q ? '' : '<p class="note">No open jobs yet.</p>')) +
+  (q && !jobs.some((j) => j.name.toLowerCase() === q) ? '<button class="btn y" data-a="newjobquick">Start new job: ' + esc(S.jobQ.trim()) + '</button>' : '');
+
+V.scan = () => {
+  const lines = S.cart.map((c, i) => {
+    const it = items.find((x) => x.id === c.item); if (!it) return '';
+    let info = '', color = '#374151', bad = false;
+    if (S.mode === 'out') { const left = +it.qty - c.qty; info = num(left) + ' left after'; if (it.min_qty != null && left < +it.min_qty) { info += ' · low'; color = 'var(--red)'; bad = true; } }
+    if (S.mode === 'return') { if (S.jobId) { const out = stillOut(S.jobId, it.id); info = num(out) + ' still out on this job'; if (c.qty > out) { info = 'More than went to this job'; color = 'var(--red)'; bad = true; } } else info = 'On hand ' + num(it.qty); }
+    if (S.mode === 'receive') { info = 'On hand ' + num(it.qty) + ' → ' + num(+it.qty + c.qty); color = 'var(--grn)'; }
+    if (S.mode === 'count') { const d = c.qty - +it.qty; info = d === 0 ? 'Matches (' + num(it.qty) + ')' : 'Expected ' + num(it.qty) + ' · ' + (d > 0 ? '+' : '') + num(d); color = d === 0 ? 'var(--grn)' : 'var(--red)'; bad = d !== 0; }
+    const good = c.cond !== 'scrap';
+    return '<div class="line' + (bad ? ' bad' : '') + '"><div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0"><div style="font-weight:700;font-size:15px">' + esc(it.name) + '</div><div class="mono" style="font-size:12px;color:#4b5563">' + esc(it.code) + (it.loc ? ' · ' + esc(it.loc) : '') + '</div></div><button class="x" data-a="rm" data-v="' + i + '" aria-label="Remove">' + ICON.x + '</button></div>' +
+      '<div style="display:flex;align-items:center;gap:10px"><button class="step" data-a="minus" data-v="' + i + '" aria-label="Less">−</button><input class="qty" inputmode="decimal" data-qty="' + i + '" value="' + c.qty + '" aria-label="Quantity"><button class="step" data-a="plus" data-v="' + i + '" aria-label="More">+</button>' +
+      '<div style="flex:1;text-align:right;font-size:13px;color:#374151;line-height:1.35"><span style="display:block">' + (S.mode === 'count' ? 'counted (' + esc(it.unit) + ')' : esc(it.unit)) + '</span><span style="display:block;font-weight:600;color:' + color + '">' + info + '</span></div></div>' +
+      (S.mode === 'return' ? '<div style="display:flex;gap:8px"><button class="seg" style="flex:1;min-height:44px" data-a="good" data-v="' + i + '" aria-pressed="' + good + '">Good, back on shelf</button><button class="seg" style="flex:1;min-height:44px" data-a="scrap" data-v="' + i + '" aria-pressed="' + !good + '">Damaged / scrap</button></div>' : '') + '</div>';
+  }).join('');
+  const n = S.cart.length;
+  return '<button class="big" style="min-height:150px" data-a="camera">' + ICON.scan.replace('80', '48').replace('80', '48') + '<b>' + (n ? 'Scan more' : 'Scan a label') + '</b><span>Camera stays open. Scan one after another.</span></button>' +
+    '<form id="typed" style="display:flex;gap:8px"><input class="in" id="code" placeholder="Or type a code / use a handheld scanner" autocomplete="off" autocapitalize="characters"><button class="btn k" style="width:auto;padding:0 18px">Add</button></form>' +
+    '<button class="link" data-a="photo">Camera not working? Take a photo of the label</button>' +
+    (S.unknown ? '<div style="border:2px solid var(--k);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px"><div style="font-weight:700;font-size:16px">' + esc(S.unknown) + ' isn\'t in the system yet</div><button class="btn y" data-a="addunknown">Add it as new material</button><button class="link" data-a="dismissunknown">Never mind</button></div>' : '') +
+    (n ? '' : '<p class="note" style="text-align:center">Nothing scanned yet.</p>') + lines +
+    '<div class="foot"><button class="btn ' + (n ? 'y' : '') + '" data-a="finish" ' + (n && !S.busy ? '' : 'disabled') + '>' + (S.busy ? 'Saving…' : n ? VERB[S.mode] + ' ' + n + ' item' + (n > 1 ? 's' : '') : 'Scan something first') + '</button></div>';
+};
+
+V.done = () => {
+  const n = S.doneLines.length;
+  const sub = S.mode === 'count' ? (S.doneOff ? S.doneOff + ' adjusted' : 'Everything matched') : (S.mode === 'receive' ? 'From ' : S.mode === 'out' ? 'To ' : 'From ') + (S.target || '') + ' · just now';
+  return '<div style="background:var(--g);border-radius:16px;padding:22px 18px;text-align:center"><div style="width:60px;height:60px;border-radius:50%;background:var(--y);display:flex;align-items:center;justify-content:center;margin:0 auto 12px">' + ICON.check + '</div>' +
+    '<div style="font:700 28px \'Barlow Condensed\',Barlow,sans-serif">' + VERB[S.mode] + ' ' + n + ' item' + (n > 1 ? 's' : '') + '</div><div class="note" style="margin-top:4px">' + esc(sub) + '</div></div>' +
+    S.doneLines.map((d) => '<div class="row" style="min-height:0"><span>' + esc(d.name) + '</span><b>' + esc(d.text) + '</b></div>').join('') +
+    '<button class="btn y" data-a="again">' + (S.mode === 'count' ? 'Count more' : S.jobId ? 'Same job, scan more' : 'Scan more') + '</button>' +
+    (S.doneJob ? '<button class="btn" data-a="openjob" data-v="' + S.doneJob + '">Open ' + esc(S.target) + ' folder (job cost)</button>' : '') +
+    '<button class="btn" style="border-width:1px;border-color:#d1d5db;font-weight:600" data-a="home">Back to home</button>' +
+    (S.lastBatch ? '<button class="link" style="color:#1d4ed8" data-a="undo">Undo this</button>' : '');
+};
+
+V.label = () => {
+  const kinds = !S.fromJobs && !S.fromUnknown ? '<div class="grid2"><button class="seg" data-a="kind" data-v="job" aria-pressed="' + (S.kind === 'job') + '">Job box</button><button class="seg" data-a="kind" data-v="material" aria-pressed="' + (S.kind === 'material') + '">Material</button></div>' : '';
+  const buttons = (dis) => '<div id="labmsg">' + (S.printed ? '<p style="margin:0;font-weight:600">Label sent to the printer.</p>' : '') + '</div><div class="grid2"><button class="btn y" data-a="save" ' + (dis ? 'disabled' : '') + '>Save</button><button class="btn" data-a="printnew" ' + (dis ? 'disabled' : '') + '>' + (S.printed ? 'Print again' : 'Print label') + '</button></div>';
+  if (S.kind === 'job') {
+    const J = S.jb, p = jobPreview();
+    return kinds + '<label class="lbl" for="jn">Name</label><input class="in" id="jn" data-in="jb.name" value="' + esc(J.name) + '" placeholder="e.g. Smith remodel or 2412" autocomplete="off">' +
+      '<label class="lbl" for="ja">Address or customer <i>(optional)</i></label><input class="in" id="ja" data-in="jb.addr" value="' + esc(J.addr) + '" placeholder="e.g. 123 Main St">' +
+      '<label class="lbl" for="js">Shelf <i>(optional)</i></label><input class="in" id="js" data-in="jb.shelf" value="' + esc(J.shelf) + '" placeholder="e.g. Staging S1">' +
+      '<div id="prev">' + previewCard(p.code, J.name.trim() || 'Type a job name', J.addr, 'jb.code') + '</div><div id="clash">' + (p.clash ? '<p class="warn">' + esc(p.code) + ' is already used. Pick another code.</p>' : '') + '</div>' + buttons(p.dis);
+  }
+  const M = S.nm, p = matPreview();
+  return kinds + (S.fromUnknown ? '<p class="note" style="background:var(--g);border-radius:10px;padding:10px 12px;color:var(--k)">The label you scanned (<b class="mono">' + esc(S.fromUnknown) + '</b>) isn\'t in the system. Name it and it\'s added with that code.</p>' : '') +
+    '<label class="lbl" for="nm">Name</label><input class="in" id="nm" data-in="nm.name" value="' + esc(M.name) + '" placeholder="e.g. 3/4 PVC coupling" autocomplete="off">' +
+    '<label class="lbl" for="sz">Size <i>(found in the name, or type it)</i></label><input class="in" id="sz" data-in="nm.size" value="' + esc(M.size ?? p.detected) + '" placeholder="e.g. 3/4, 12/2, 20A, 2 gang">' +
+    '<div class="lbl">Counted in</div><div style="display:flex;gap:6px">' + ['pcs', 'ft', 'box', 'roll'].map((u) => '<button class="seg" style="flex:1;min-height:44px" data-a="unit" data-v="' + u + '" aria-pressed="' + (M.unit === u) + '">' + u + '</button>').join('') + '</div>' +
+    '<label class="lbl" for="sh">Shelf <i>(optional)</i></label><input class="in" id="sh" data-in="nm.shelf" value="' + esc(M.shelf) + '" placeholder="e.g. A2-3">' +
+    '<div id="prev">' + previewCard(p.code, M.name.trim() || 'Type a name', 'Counted in ' + M.unit, 'nm.code') + '</div><div id="clash">' + (p.warn ? '<p class="warn">' + esc(p.warn) + '</p>' : '') + '</div>' + buttons(p.dis);
+};
+function previewCard(code, name, sub, field) {
+  return '<div class="card"><div class="qr" id="pqr">' + qrSvg(code || ' ', 92) + '</div><div style="min-width:0;flex:1"><label class="small" style="display:block">CODE (SUGGESTED, CAN CHANGE)<input class="in mono" data-in="' + field + '" value="' + esc(code) + '" style="font-size:22px;padding:6px 8px;min-height:44px;margin-top:2px" autocomplete="off" autocapitalize="characters"></label>' +
+    '<div id="pname" style="font-size:14px;font-weight:700;margin-top:4px">' + esc(name) + '</div><div id="psub" style="font-size:13px;color:var(--mut)">' + esc(sub || '') + '</div></div></div>';
+}
+function jobPreview() {
+  const J = S.jb; const code = (J.code ?? jobCodeFor(J.name)).toUpperCase().trim();
+  const clash = !!code && (jobs.some((j) => j.code.toUpperCase() === code) || !!byCode(code));
+  return { code, clash, dis: !J.name.trim() || !code || clash };
+}
+function matPreview() {
+  const M = S.nm; const T = takenSet();
+  const sug = suggestCode(M.name, M.size ?? '', T);
+  const code = (S.fromUnknown && M.code == null ? S.fromUnknown : (M.code ?? sug.code)).toUpperCase().trim();
+  let warn = '';
+  const owner = byCode(code) || (jobByCode(code) ? { name: 'job ' + jobByCode(code).name } : null);
+  if (code && owner) warn = code + ' is already used by ' + owner.name + '. Pick another part number.';
+  else if (M.name.trim() && M.code == null && !S.fromUnknown) { const plain = suggestCode(M.name, M.size ?? '', []).code; const o = byCode(plain); if (o && plain !== code) warn = plain + ' is already ' + o.name + '. If it is the same thing, scan that label instead. Otherwise ' + code + ' is free.'; }
+  return { code, detected: sug.detected, warn, dis: !M.name.trim() || !code || !!owner };
+}
+V.saved = () => {
+  const s = S.saved;
+  return '<div class="card" style="padding:18px"><div class="qr">' + qrSvg(s.code, 110) + '</div><div><div style="font:700 26px/1.05 \'Barlow Condensed\',Barlow,sans-serif">' + (S.printed ? 'Saved. Label printed.' : 'Saved.') + '</div><div class="mono" style="font-size:18px;margin-top:4px">' + esc(s.code) + '</div><div style="font-size:14px">' + esc(s.name) + '</div></div></div>' +
+    (S.printed ? '' : '<button class="btn" data-a="printsaved">Print label</button>') +
+    '<button class="btn y" data-a="aftersave">' + (S.retTo ? 'Back to scanning, add it' : 'Receive stock for it now') + '</button>' +
+    '<button class="btn" data-a="another">Make another label</button>' +
+    '<button class="link" data-a="skip">Skip, I\'m done</button>';
+};
+
+V.jobs = () => '<p class="note" style="color:#374151">Each job is a folder. Open it to check out or return material for that job and see what it cost.</p>' +
+  '<button class="btn y" data-a="newjob">New job</button><button class="btn dash" data-a="scanjobopen">Scan a job box label</button>' +
+  '<div class="small" style="margin-top:4px">Open jobs</div>' +
+  (jobs.length ? jobs.map((j) => { const n = jobSummary(j.id).length; return '<button class="row" data-a="openjob" data-v="' + j.id + '"><span><span class="t">' + esc(j.name) + '</span><span class="s mono">' + esc(j.code) + (j.shelf ? ' · ' + esc(j.shelf) : '') + '</span></span><span class="b">' + (n ? n + ' item' + (n > 1 ? 's' : '') + ' sent' : 'Nothing sent yet') + '</span></button>'; }).join('') : '<p class="note">No open jobs.</p>');
+
+V.job = () => {
+  const j = jobs.find((x) => x.id === S.job); if (!j) return '<p class="note">This job was deleted.</p><button class="btn" data-a="jobs">Back to jobs</button>';
+  const rows = jobSummary(j.id); const total = rows.reduce((t, r) => t + (r.total || 0), 0); const noCost = rows.filter((r) => r.cost == null && r.used > 0).length;
+  return '<div style="background:#fff;border:2px dashed #9ca3af;border-radius:14px;padding:14px;display:flex;gap:14px;align-items:center"><div class="qr">' + qrSvg(j.code, 100) + '</div><div style="min-width:0"><div class="small">JOB FOLDER · BOX LABEL</div><div style="font-size:20px;font-weight:800">' + esc(j.name) + '</div><div class="mono" style="font-size:14px">' + esc(j.code) + '</div><div style="font-size:13px;color:#4b5563">' + esc([j.addr, j.shelf].filter(Boolean).join(' · ')) + '</div></div></div>' +
+    '<button class="btn" style="border-width:1px;border-color:#d1d5db;font-weight:600" data-a="printjob">Print box label</button>' +
+    '<div class="grid2"><button class="btn y" style="min-height:64px;font-size:18px" data-a="jobout">Check out</button><button class="btn" style="min-height:64px;font-size:18px" data-a="jobret">Return</button></div>' +
+    '<div class="small" style="margin-top:4px">JOB COST: MATERIAL</div>' +
+    (rows.length ? '<div class="table"><div class="h"><span>Item</span><span class="n">Sent</span><span class="n">Back</span><span class="n">Used</span><span class="n">Cost</span></div>' +
+      rows.map((r) => '<div class="r"><span style="min-width:0"><span class="mono" style="display:block;font-size:12px">' + esc(r.code) + '</span><span style="display:block;font-size:13px">' + esc(r.name) + '</span></span><span class="n">' + num(r.sent) + '</span><span class="n">' + num(r.back) + '</span><b class="n">' + num(r.used) + '</b><span class="n">' + (r.total == null ? '<span style="color:var(--mut)">no cost</span>' : money(r.total)) + '</span></div>').join('') +
+      '<div class="tot"><span>Material used on this job</span><span>' + money(total) + '</span></div></div>' + (noCost ? '<p class="note">' + noCost + ' item' + (noCost > 1 ? 's have' : ' has') + ' no cost yet. Add it in the Material list (tap the item, then Edit).</p>' : '') + '<p class="note">Scrap that comes back counts as used.</p>'
+      : '<p class="note">Nothing sent to this job yet. Tap Check out and scan what goes.</p>') +
+    '<button class="btn" data-a="export" ' + (rows.length ? '' : 'disabled') + '>' + (S.exported === j.id ? 'Job cost saved. Download again' : 'Download job cost (for QuickBooks)') + '</button>' +
+    '<button class="btn red" data-a="deljob">' + (S.delArm ? (S.exported === j.id || !rows.length ? 'Tap again to delete this job' : 'Not downloaded yet. Tap again to delete anyway') : 'Job finished, delete it') + '</button>';
+};
+
+V.catalog = () => '<input class="in" style="border-color:var(--k)" id="catq" data-in="catQ" value="' + esc(S.catQ) + '" placeholder="Search name or code, e.g. 3/4 PVC or PB34" aria-label="Search material" autocomplete="off">' +
+  (S.lowOnly ? '<button class="link" data-a="alllist">Show all material</button>' : '') + '<div id="catlist" style="display:flex;flex-direction:column;gap:8px">' + V.catRows() + '</div>';
+V.catRows = () => {
+  const words = S.catQ.toLowerCase().split(/\s+/).filter(Boolean);
+  let list = S.lowOnly ? lowItems() : items;
+  if (words.length) list = list.filter((it) => { const t = (it.code + ' ' + it.name + ' ' + (it.old_codes || []).join(' ') + ' ' + (it.loc || '')).toLowerCase(); return words.every((w) => t.includes(w)); });
+  const outOnJobs = (id) => jobs.reduce((t, j) => t + stillOut(j.id, id), 0);
+  return '<div class="small">' + (words.length ? list.length + ' found' : S.lowOnly ? list.length + ' below their minimum' : 'All ' + list.length + ' items, A to Z by code') + '</div>' +
+    list.slice(0, 60).map((it) => {
+      const open = S.catOpen === it.id; const low = it.min_qty != null && +it.qty < +it.min_qty;
+      let body = '';
+      if (open && S.catEdit === it.id) {
+        body = '<div style="padding:0 12px 12px;display:flex;flex-direction:column;gap:8px">' +
+          [['Name', 'name', it.name], ['Code on label', 'code', it.code], ['Shelf', 'loc', it.loc || ''], ['Counted in', 'unit', it.unit], ['Cost per unit ($)', 'cost', it.cost ?? ''], ['Reorder when below', 'min_qty', it.min_qty ?? '']]
+            .map(([l, f, v]) => '<label class="lbl">' + l + '<input class="in" id="ed-' + f + '" value="' + esc(v) + '"' + (f === 'cost' || f === 'min_qty' ? ' inputmode="decimal"' : '') + '></label>').join('') +
+          '<div class="grid2"><button class="btn y" data-a="saveedit" data-v="' + it.id + '">Save</button><button class="btn" data-a="canceledit">Cancel</button></div></div>';
+      } else if (open) {
+        body = '<div style="display:flex;gap:12px;align-items:center;padding:0 12px 12px"><div class="qr">' + qrSvg(it.code, 84) + '</div><div style="font-size:14px;flex:1"><div>On hand: <b>' + num(it.qty) + ' ' + esc(it.unit) + '</b></div><div>Shelf: <b>' + esc(it.loc || 'Not set') + '</b></div><div>Out on jobs: <b>' + num(outOnJobs(it.id)) + '</b></div><div>Cost: <b>' + (it.cost != null ? money(it.cost) : 'Not set') + '</b></div>' + (it.min_qty != null ? '<div>Reorder below: <b>' + num(it.min_qty) + '</b></div>' : '') + '</div></div>' +
+          '<div class="grid2" style="padding:0 12px 12px"><button class="btn" data-a="printitem" data-v="' + it.id + '">Print label</button><button class="btn" data-a="edit" data-v="' + it.id + '">Edit</button></div>';
+      }
+      return '<div style="background:var(--g);border-radius:12px;border:2px solid ' + (open ? 'var(--k)' : 'transparent') + '"><button data-a="catopen" data-v="' + it.id + '" style="width:100%;display:flex;gap:10px;align-items:center;text-align:left;background:transparent;border:0;padding:10px 12px;min-height:52px"><span class="mono" style="font-size:15px;min-width:84px">' + esc(it.code) + '</span><span style="flex:1;min-width:0;font-size:15px">' + esc(it.name) + '</span><span style="font-size:14px;font-weight:700;color:' + (low ? 'var(--red)' : 'var(--k)') + '">' + num(it.qty) + '</span></button>' + body + '</div>';
+    }).join('') + (list.length > 60 ? '<p class="note" style="text-align:center">Type to find the rest.</p>' : '');
+};
+
+let lastScreen = null;
+function render() {
+  header();
+  const f = V[S.screen] || V.home;
+  $('#app').innerHTML = f();
+  if (lastScreen !== S.screen) { window.scrollTo(0, 0); lastScreen = S.screen; }
+}
+// re-render after live data changes without stealing focus from a text box
+function softRender() {
+  const a = document.activeElement;
+  if (a && a.matches && a.matches('input')) { if (S.screen === 'home') render(); else header(); return; }
+  render();
+}
+
+// ---------- typing (update only what depends on the text) ----------
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.dataset.qty != null) { const i = +el.dataset.qty; const v = parseFloat(el.value); if (S.cart[i] && !isNaN(v)) S.cart[i].qty = Math.max(0, v); return; }
+  const k = el.dataset.in; if (!k) return;
+  const v = el.value;
+  if (k.includes('.')) { const [o, f] = k.split('.'); S[o][f] = f === 'code' ? v.toUpperCase() : v; if (f === 'name' && o === 'jb') S.jb.code = null; if (o === 'nm' && f === 'name') { S.nm.code = null; S.nm.size = null; } } else S[k] = v;
+  if (k === 'jobQ') $('#joblist').innerHTML = (() => { const html = document.createElement('div'); const q = v.trim().toLowerCase(); return V.jobPick(jobs.filter((j) => !q || (j.name + ' ' + j.code + ' ' + (j.addr || '')).toLowerCase().includes(q)).map((j) => '<button class="row" data-a="pickjob" data-v="' + j.id + '"><span><span class="t">' + esc(j.name) + '</span><span class="s mono">' + esc(j.code) + '</span></span></button>').join(''), q); })();
+  if (k === 'catQ') $('#catlist').innerHTML = V.catRows();
+  if (k === 'supplier') document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.v === v));
+  if (S.screen === 'label') updatePreview(k);
+});
+function updatePreview(k) {
+  const isJob = S.kind === 'job'; const p = isJob ? jobPreview() : matPreview();
+  $('#pqr').innerHTML = qrSvg(p.code || ' ', 92);
+  const codeIn = document.querySelector('[data-in="' + (isJob ? 'jb.code' : 'nm.code') + '"]'); if (codeIn && k !== (isJob ? 'jb.code' : 'nm.code')) codeIn.value = p.code;
+  if (!isJob && k !== 'nm.size') { const sz = $('#sz'); if (sz) sz.value = S.nm.size ?? p.detected; }
+  $('#pname').textContent = isJob ? (S.jb.name.trim() || 'Type a job name') : (S.nm.name.trim() || 'Type a name');
+  $('#psub').textContent = isJob ? S.jb.addr : 'Counted in ' + S.nm.unit;
+  const w = isJob ? (p.clash ? p.code + ' is already used. Pick another code.' : '') : p.warn;
+  $('#clash').innerHTML = w ? '<p class="warn">' + esc(w) + '</p>' : '';
+  document.querySelectorAll('[data-a="save"],[data-a="printnew"]').forEach((b) => (b.disabled = p.dis));
+}
+
+// ---------- scanning ----------
+function addScan(raw) {
+  const code = String(raw || '').trim(); if (!code) return;
+  const job = jobByCode(code);
+  if (job) {
+    if (S.screen === 'scan' && (S.mode === 'out' || S.mode === 'return')) { S.jobId = job.id; S.target = job.name; camMsg('Job: <b>' + esc(job.name) + '</b>'); render(); return 'job'; }
+    camMsg('<b>' + esc(job.name) + '</b> is a job box. Scan material here.'); return 'job';
+  }
+  const it = byCode(code);
+  if (!it) { S.unknown = code.toUpperCase(); camMsg('<b>' + esc(code) + '</b> isn\'t in the system. Close the camera to add it.'); render(); return 'unknown'; }
+  S.unknown = null;
+  const at = S.cart.findIndex((c) => c.item === it.id);
+  if (S.mode === 'count') { if (at < 0) S.cart.unshift({ item: it.id, qty: +it.qty || 0, cond: 'good' }); }
+  else if (at >= 0) S.cart[at].qty += step(it);
+  else S.cart.unshift({ item: it.id, qty: step(it), cond: 'good' });
+  const c = S.cart.find((x) => x.item === it.id);
+  camMsg('<b>' + esc(it.code) + '</b> ' + esc(it.name) + ' · ' + num(c.qty) + ' ' + esc(it.unit) + ' &nbsp;(' + S.cart.length + ' item' + (S.cart.length > 1 ? 's' : '') + ')');
+  render(); return 'ok';
+}
+let camStream = null, camTimer = null, camDet = null, camOnCode = null, lastHit = '', lastHitT = 0;
+const camCv = document.createElement('canvas'); const camCx = camCv.getContext('2d', { willReadFrequently: true });
+function camMsg(h) { $('#camlast').innerHTML = h; }
+async function openCam(what, onCode) {
+  camOnCode = onCode;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) { toast('Live camera needs the https:// address. Taking a photo instead.'); photoFor(onCode); return; }
+  try { camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
+  catch (e) { toast('Camera blocked. Allow the camera for this site in settings, or use the photo link.', 5000); return; }
+  const v = $('#vid'); v.srcObject = camStream; $('#cam').classList.add('on'); $('#camwhat').textContent = what; camMsg(''); lastHit = '';
+  try { await v.play(); } catch (e) {}
+  camDet = null;
+  if ('BarcodeDetector' in window) { try { const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) camDet = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'upc_a'] }); } catch (e) {} }
+  camLoop();
+}
+function closeCam() { clearTimeout(camTimer); camTimer = null; if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; } $('#vid').srcObject = null; $('#cam').classList.remove('on'); }
+async function camLoop() {
+  if (!camStream) return; const v = $('#vid'); let code = null;
+  if (v.readyState >= 2 && v.videoWidth) {
+    try {
+      if (camDet) { const r = await camDet.detect(v); if (r && r[0]) code = r[0].rawValue; }
+      else if (typeof jsQR === 'function') { const sc = Math.min(1, 800 / Math.max(v.videoWidth, v.videoHeight)); camCv.width = Math.round(v.videoWidth * sc); camCv.height = Math.round(v.videoHeight * sc); camCx.drawImage(v, 0, 0, camCv.width, camCv.height); const r = jsQR(camCx.getImageData(0, 0, camCv.width, camCv.height).data, camCv.width, camCv.height, { inversionAttempts: 'dontInvert' }); if (r && r.data) code = r.data; }
+    } catch (e) {}
+  }
+  if (code && !(code === lastHit && Date.now() - lastHitT < 2500)) {
+    lastHit = code; lastHitT = Date.now(); beep(); try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
+    $('#frame').classList.add('hit'); setTimeout(() => $('#frame').classList.remove('hit'), 300);
+    const keep = camOnCode ? camOnCode(code) : null;
+    if (keep === 'close') { closeCam(); return; }
+  } else if (code) lastHitT = Date.now();
+  camTimer = setTimeout(camLoop, 120);
+}
+let actx = null; function beep() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 1500; g.gain.value = 0.15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.09); } catch (e) {} }
+$('#camdone').addEventListener('click', () => { closeCam(); render(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) closeCam(); });
+let photoCb = null;
+function photoFor(cb) { photoCb = cb; $('#photo').click(); }
+$('#photo').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const c = await decodePhoto(f); if (!c) { toast('No code found in that photo. Fill the frame with the label and try again.', 4000); return; } photoCb && photoCb(c); } catch (err) { toast('Could not read that photo.'); }
+});
+async function decodePhoto(file) {
+  const bmp = await createImageBitmap(file);
+  if ('BarcodeDetector' in window) { try { const r = await new BarcodeDetector().detect(bmp); if (r && r[0]) return r[0].rawValue; } catch (e) {} }
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  for (const max of [1000, 1600, 700]) { const s = Math.min(1, max / Math.max(bmp.width, bmp.height)); cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s); cx.drawImage(bmp, 0, 0, cv.width, cv.height); const r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: 'attemptBoth' }); if (r && r.data) return r.data; }
+  return null;
+}
+
+// ---------- printing ----------
+function printLabels(list) {
+  $('#print').innerHTML = list.map((l) => '<div class="lab">' + qrSvg(l.code, 160) + '<div style="min-width:0"><div class="c">' + esc(l.code) + '</div><div class="n">' + esc(l.name) + '</div>' + (l.sub ? '<div class="s">' + esc(l.sub) + '</div>' : '') + '</div></div>').join('');
+  setTimeout(() => window.print(), 50);
+}
+
+// ---------- saving ----------
+async function finish() {
+  if (!S.cart.length || S.busy) return;
+  S.busy = true; render();
+  const batch = uuid(); const done = []; let off = 0;
+  try {
+    for (const c of S.cart) {
+      const it = items.find((x) => x.id === c.item); if (!it || !(c.qty >= 0)) continue;
+      if (S.mode !== 'count' && !c.qty) continue;
+      if (S.mode === 'count' && +c.qty !== +it.qty) off++;
+      const { data, error } = await sb.rpc('apply_tx', { p_item: it.id, p_kind: S.mode, p_n: c.qty, p_cond: S.mode === 'return' ? c.cond : null, p_job: S.jobId, p_job_name: S.target, p_po: S.mode === 'receive' ? S.po || null : null, p_note: null, p_batch: batch, p_by_name: myName });
+      if (error) throw error;
+      it.qty = data;
+      done.push({ name: it.name, text: (S.mode === 'out' ? '−' : S.mode === 'count' ? '= ' : '+') + num(c.qty) + ' ' + it.unit + (S.mode === 'return' && c.cond === 'scrap' ? ' scrap' : '') });
+    }
+    if (S.mode === 'receive' && S.supplier) { const L = JSON.parse(localStorage.getItem('suppliers') || '[]'); localStorage.setItem('suppliers', JSON.stringify([S.supplier, ...L.filter((x) => x !== S.supplier)].slice(0, 4))); }
+    await loadJobTx();
+    Object.assign(S, { busy: false, screen: 'done', doneLines: done, doneOff: off, lastBatch: batch, doneJob: S.jobId, cart: [] });
+    render();
+  } catch (e) {
+    S.busy = false; render(); toast('Not saved: ' + (e.message || e), 6000);
+    if (done.length) { try { await sb.rpc('undo_batch', { p_batch: batch }); await loadItems(); } catch (x) {} }
+  }
+}
+
+// ---------- actions ----------
+const A = {
+  back() {
+    closeCam();
+    if (S.screen === 'scan' && S.fromJob) return go({ screen: 'job', job: S.fromJob, mode: null, cart: [], fromJob: null });
+    if (S.screen === 'scan' && S.cart.length && !confirmLeave()) return;
+    const to = { setup: 'home', scan: S.mode === 'count' || S.mode === 'receive' || S.mode === 'out' || S.mode === 'return' ? 'setup' : 'home', done: 'home', label: S.fromUnknown ? 'scan' : S.fromJobs ? 'jobs' : 'home', saved: 'label', jobs: 'home', job: 'jobs', catalog: 'home' }[S.screen] || 'home';
+    if (S.screen === 'label' && S.fromUnknown) return go({ screen: 'scan', mode: S.retTo, fromUnknown: null });
+    go({ screen: to, cart: to === 'setup' || to === 'home' ? [] : S.cart, delArm: false, catOpen: null, catEdit: null });
+  },
+  home() { go({ screen: 'home', mode: null, cart: [], fromJob: null, fromJobs: false, jobId: null, target: null }); },
+  signout: async () => { if (!confirm('Sign out?')) return; await sb.auth.signOut(); location.reload(); },
+  sel(v) { go({ sel: v }); },
+  go() {
+    if (S.sel === 'label') return go({ screen: 'label', kind: 'job', fromJobs: false, fromUnknown: null, printed: false, nm: { name: '', size: null, unit: 'pcs', shelf: '', code: null }, jb: { name: '', addr: '', shelf: '', code: null } });
+    go({ mode: S.sel, screen: 'setup', cart: [], jobId: null, target: null, jobQ: '', supplier: S.sel === 'receive' ? 'CED' : '', po: '', unknown: null, fromJob: null });
+  },
+  pickjob(id) { const j = jobs.find((x) => x.id === id); go({ jobId: id, target: j.name, screen: 'scan' }); },
+  newjobquick: async () => {
+    const name = S.jobQ.trim(); if (!name) return;
+    const code = jobCodeFor(name); const { data, error } = await sb.from('jobs').insert({ name, code }).select().single();
+    if (error) return toast('Could not make the job: ' + error.message, 5000);
+    jobs.unshift(data); toast('Job made: ' + code + '. Print its box label from Jobs.', 4000); go({ jobId: data.id, target: name, screen: 'scan' });
+  },
+  scanjob() { openCam('Scan job box', (c) => { const j = jobByCode(c); if (!j) { camMsg('<b>' + esc(c) + '</b> isn\'t a job box label.'); return; } S.jobId = j.id; S.target = j.name; S.screen = 'scan'; render(); return 'close'; }); },
+  shop() { go({ jobId: null, target: 'Shop / truck stock', screen: 'scan' }); },
+  supplier(v) { S.supplier = v; render(); },
+  startrec() { go({ target: S.supplier.trim() || 'Supplier', screen: 'scan' }); },
+  pickshelf(v) { const list = items.filter((i) => i.loc === v).map((i) => ({ item: i.id, qty: +i.qty || 0, cond: 'good' })); go({ target: v, screen: 'scan', cart: list }); toast('Change any number that\'s off, then save.', 3500); },
+  spot() { go({ target: 'Spot count', screen: 'scan', cart: [] }); },
+  camera() { openCam((MODES[S.mode] || 'Scan') + (S.target ? ' · ' + S.target : ''), (c) => { const r = addScan(c); return r === 'unknown' ? 'close' : null; }); },
+  photo() { photoFor((c) => addScan(c)); },
+  rm(i) { S.cart.splice(+i, 1); render(); },
+  plus(i) { const c = S.cart[+i]; c.qty = +c.qty + step(items.find((x) => x.id === c.item)); render(); },
+  minus(i) { const c = S.cart[+i]; c.qty = Math.max(0, +c.qty - step(items.find((x) => x.id === c.item))); render(); },
+  good(i) { S.cart[+i].cond = 'good'; render(); },
+  scrap(i) { S.cart[+i].cond = 'scrap'; render(); },
+  finish,
+  addunknown() { go({ screen: 'label', kind: 'material', fromUnknown: S.unknown, retTo: S.mode, unknown: null, printed: false, nm: { name: '', size: null, unit: 'pcs', shelf: '', code: null } }); },
+  dismissunknown() { go({ unknown: null }); },
+  again() { go({ screen: S.mode === 'count' ? 'setup' : 'scan', cart: [], lastBatch: null }); },
+  undo: async () => { if (!S.lastBatch) return; const { error } = await sb.rpc('undo_batch', { p_batch: S.lastBatch }); if (error) return toast('Undo failed: ' + error.message); await loadItems(); await loadJobTx(); toast('Undone.'); go({ screen: 'home', mode: null, lastBatch: null }); },
+  kind(v) { go({ kind: v, printed: false }); },
+  unit(v) { S.nm.unit = v; render(); },
+  save: async () => {
+    if (S.busy) return;
+    if (S.kind === 'job') {
+      const p = jobPreview(); if (p.dis) return; S.busy = true;
+      const { data, error } = await sb.from('jobs').insert({ name: S.jb.name.trim(), code: p.code, addr: S.jb.addr.trim() || null, shelf: S.jb.shelf.trim() || null }).select().single();
+      S.busy = false; if (error) return toast('Not saved: ' + error.message, 5000);
+      jobs.unshift(data); toast('Job saved.'); return go({ screen: 'job', job: data.id, fromJobs: true, delArm: false });
+    }
+    const p = matPreview(); if (p.dis) return; S.busy = true;
+    const row = { name: S.nm.name.trim(), code: p.code, unit: S.nm.unit, loc: S.nm.shelf.trim() || null, qty: 0 };
+    const { data, error } = await sb.from('items').insert(row).select('id,name,code,old_codes,qb,price,cost,unit,loc,qty,min_qty').single();
+    S.busy = false; if (error) return toast('Not saved: ' + error.message, 5000);
+    items.push(data); items.sort((a, b) => a.code.localeCompare(b.code));
+    go({ screen: 'saved', saved: data });
+  },
+  printnew() {
+    if (S.kind === 'job') { const p = jobPreview(); if (p.dis) return; printLabels([{ code: p.code, name: S.jb.name.trim(), sub: S.jb.addr }]); }
+    else { const p = matPreview(); if (p.dis) return; printLabels([{ code: p.code, name: S.nm.name.trim(), sub: S.nm.shelf ? 'Shelf ' + S.nm.shelf : '' }]); }
+    S.printed = true; $('#labmsg').innerHTML = '<p style="margin:0;font-weight:600">Label sent to the printer.</p>'; document.querySelector('[data-a="printnew"]').textContent = 'Print again';
+  },
+  printsaved() { printLabels([{ code: S.saved.code, name: S.saved.name, sub: S.saved.loc ? 'Shelf ' + S.saved.loc : '' }]); S.printed = true; render(); },
+  aftersave() {
+    const it = items.find((i) => i.id === S.saved.id);
+    if (S.retTo) { const m = S.retTo; S.cart.unshift({ item: it.id, qty: m === 'count' ? 0 : step(it), cond: 'good' }); return go({ screen: 'scan', mode: m, fromUnknown: null, retTo: null }); }
+    go({ mode: 'receive', screen: 'setup', supplier: 'CED', po: '', cart: [{ item: it.id, qty: 1, cond: 'good' }], jobId: null });
+  },
+  another() { go({ screen: 'label', printed: false, fromUnknown: null, retTo: null, nm: { name: '', size: null, unit: 'pcs', shelf: '', code: null }, jb: { name: '', addr: '', shelf: '', code: null } }); },
+  skip() { if (S.retTo) return go({ screen: 'scan', mode: S.retTo, fromUnknown: null, retTo: null }); A.home(); },
+  jobs() { go({ screen: 'jobs', mode: null, delArm: false }); },
+  newjob() { go({ screen: 'label', kind: 'job', fromJobs: true, fromUnknown: null, printed: false, jb: { name: '', addr: '', shelf: '', code: null } }); },
+  scanjobopen() { openCam('Scan job box', (c) => { const j = jobByCode(c); if (!j) { camMsg('<b>' + esc(c) + '</b> isn\'t a job box label.'); return; } go({ screen: 'job', job: j.id, delArm: false }); return 'close'; }); },
+  openjob(id) { go({ screen: 'job', job: id, mode: null, cart: [], delArm: false }); },
+  printjob() { const j = jobs.find((x) => x.id === S.job); printLabels([{ code: j.code, name: j.name, sub: j.addr }]); },
+  jobout() { const j = jobs.find((x) => x.id === S.job); go({ mode: 'out', jobId: j.id, target: j.name, screen: 'scan', cart: [], fromJob: j.id }); },
+  jobret() { const j = jobs.find((x) => x.id === S.job); go({ mode: 'return', jobId: j.id, target: j.name, screen: 'scan', cart: [], fromJob: j.id }); },
+  export() {
+    const j = jobs.find((x) => x.id === S.job); const rows = jobSummary(j.id);
+    const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const lines = [['Job', 'Job code', 'Item code', 'Item', 'Unit', 'Sent', 'Returned', 'Scrap', 'Used', 'Unit cost', 'Total']].concat(rows.map((r) => [j.name, j.code, r.code, r.name, r.unit, r.sent, r.back, r.scrap, r.used, r.cost ?? '', r.total == null ? '' : r.total.toFixed(2)]));
+    lines.push(['', '', '', 'Material used on this job', '', '', '', '', '', '', rows.reduce((t, r) => t + (r.total || 0), 0).toFixed(2)]);
+    const blob = new Blob([lines.map((l) => l.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'job-cost-' + j.code + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    S.exported = j.id; render();
+  },
+  deljob: async () => {
+    if (!S.delArm) return go({ delArm: true });
+    const { error } = await sb.from('jobs').delete().eq('id', S.job); if (error) return toast('Could not delete: ' + error.message);
+    jobs = jobs.filter((j) => j.id !== S.job); toast('Job deleted.'); go({ screen: 'jobs', job: null, delArm: false });
+  },
+  catalog() { go({ screen: 'catalog', mode: null, catQ: '', catOpen: null, catEdit: null, lowOnly: false }); },
+  low() { go({ screen: 'catalog', mode: null, catQ: '', catOpen: null, catEdit: null, lowOnly: lowItems().length > 0 }); },
+  alllist() { go({ lowOnly: false }); },
+  catopen(id) { go({ catOpen: S.catOpen === id ? null : id, catEdit: null }); },
+  printitem(id) { const it = items.find((i) => i.id === id); printLabels([{ code: it.code, name: it.name, sub: it.loc ? 'Shelf ' + it.loc : '' }]); },
+  edit(id) { go({ catEdit: id }); },
+  canceledit() { go({ catEdit: null }); },
+  saveedit: async (id) => {
+    const it = items.find((i) => i.id === id); const g = (f) => $('#ed-' + f).value.trim();
+    const code = g('code').toUpperCase(); if (!g('name') || !code) return toast('Name and code are needed.');
+    const other = byCode(code); if (other && other.id !== id) return toast(code + ' is already used by ' + other.name + '.', 4000);
+    const upd = { name: g('name'), code, loc: g('loc') || null, unit: g('unit') || 'pcs', cost: g('cost') === '' ? null : +g('cost'), min_qty: g('min_qty') === '' ? null : +g('min_qty'), updated_at: new Date().toISOString() };
+    if (code !== it.code) upd.old_codes = [...new Set([...(it.old_codes || []), it.code])].filter((c) => c !== code);
+    const { error } = await sb.from('items').update(upd).eq('id', id); if (error) return toast('Not saved: ' + error.message, 5000);
+    Object.assign(it, upd); toast(code !== it.code ? 'Saved. Old labels still scan.' : 'Saved.'); go({ catEdit: null });
+  },
+};
+function confirmLeave() { return confirm('Leave without saving these ' + S.cart.length + ' scanned items?'); }
+function go(p) { Object.assign(S, p); render(); }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const f = A[b.dataset.a]; if (f) { e.preventDefault(); f(b.dataset.v); }
+});
+document.addEventListener('submit', (e) => {
+  if (e.target.id === 'typed') { e.preventDefault(); const el = $('#code'); const v = el.value.trim(); el.value = ''; if (v) addScan(v); setTimeout(() => { const c = $('#code'); c && c.focus(); }, 0); }
+});
+document.addEventListener('change', (e) => { if (e.target.dataset.qty != null) render(); });
+
+// ---------- start ----------
+async function start() {
+  if (!window.supabase || !cfg.SUPABASE_URL || /YOUR-PROJECT/.test(cfg.SUPABASE_URL) || !cfg.SUPABASE_KEY || /PASTE/.test(cfg.SUPABASE_KEY)) {
+    $('#hdr').innerHTML = '<div style="flex:1"><div class="eb">Warehouse Stock</div><h1>Almost ready</h1></div>';
+    $('#app').innerHTML = '<p class="note" style="color:var(--k)">' + (window.supabase ? 'Open <b>config.js</b> and paste your Supabase Project URL and key, then upload it again.' : 'Could not load. Check the internet connection and refresh.') + '</p>';
+    return;
+  }
+  sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  const { data } = await sb.auth.getSession();
+  if (!data.session) { $('#login').style.display = 'flex'; return; }
+  me = data.session.user; myName = (me.email || '').split('@')[0];
+  try { await loadItems(); await loadJobs(); await loadJobTx(); } catch (e) { $('#app').innerHTML = '<p class="warn">Could not load the stock list: ' + esc(e.message) + '. Did you run 1-tables.sql in Supabase?</p>'; header(); return; }
+  render(); liveUpdates();
+}
+$('#loginform').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('#loginmsg').textContent = 'Signing in…';
+  const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
+  if (error) { $('#loginmsg').textContent = error.message === 'Invalid login credentials' ? 'Wrong email or password.' : error.message; return; }
+  $('#login').style.display = 'none'; start();
+});
+start();
+</script>
+</body>
+</html>
