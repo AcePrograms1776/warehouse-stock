@@ -242,7 +242,7 @@ let sb = null, me = null, myName = '';
 let items = [], jobs = [], jobTx = [];
 const S = { screen: 'home', sel: 'out', mode: null, target: null, jobId: null, supplier: '', po: '', cart: [], jobQ: '', catQ: '', catOpen: null, catEdit: null, lowOnly: false,
   kind: 'job', fromJobs: false, fromUnknown: null, retTo: null, nm: { name: '', size: null, unit: 'pcs', shelf: '', code: null }, jb: { name: '', addr: '', shelf: '', code: null },
-  printed: false, saved: null, lastBatch: null, doneJob: null, doneLines: [], delArm: false, exported: null, busy: false, unknown: null, job: null };
+  printed: false, saved: null, lastBatch: null, doneJob: null, doneLines: [], delArm: false, exported: null, busy: false, unknown: null, job: null, recent: [], fromCam: false };
 
 const byCode = (c) => { const k = String(c || '').trim().toUpperCase(); if (!k) return null; return items.find((i) => i.code.toUpperCase() === k) || items.find((i) => (i.old_codes || []).some((o) => String(o).toUpperCase() === k)) || null; };
 const jobByCode = (c) => { const k = String(c || '').trim().toUpperCase(); return jobs.find((j) => j.code.toUpperCase() === k) || null; };
@@ -359,13 +359,23 @@ V.scan = () => {
       '<div style="flex:1;text-align:right;font-size:13px;color:#374151;line-height:1.35"><span style="display:block">' + (S.mode === 'count' ? 'counted (' + esc(it.unit) + ')' : esc(it.unit)) + '</span><span style="display:block;font-weight:600;color:' + color + '">' + info + '</span></div></div>' +
       (S.mode === 'return' ? '<div style="display:flex;gap:8px"><button class="seg" style="flex:1;min-height:44px" data-a="good" data-v="' + i + '" aria-pressed="' + good + '">Good, back on shelf</button><button class="seg" style="flex:1;min-height:44px" data-a="scrap" data-v="' + i + '" aria-pressed="' + !good + '">Damaged / scrap</button></div>' : '') + '</div>';
   }).join('');
-  const n = S.cart.length;
-  return '<button class="big" style="min-height:150px" data-a="camera">' + ICON.scan.replace('80', '48').replace('80', '48') + '<b>' + (n ? 'Scan more' : 'Scan a label') + '</b><span>Camera stays open. Scan one after another.</span></button>' +
-    '<form id="typed" style="display:flex;gap:8px"><input class="in" id="code" placeholder="Or type a code / use a handheld scanner" autocomplete="off" autocapitalize="characters"><button class="btn k" style="width:auto;padding:0 18px">Add</button></form>' +
+  const c0 = S.cart[0]; const it0 = c0 && items.find((x) => x.id === c0.item);
+  if (it0) {
+    // one item at a time: the scanned item pops up, enter the number, tap Done
+    return '<div style="font-size:15px;color:var(--mut);font-weight:600">' + esc((MODES[S.mode] || '') + (S.target ? ' · ' + S.target : '')) + '</div>' +
+      lines.replace('class="line', 'style="border:3px solid var(--k);padding:16px" class="line').replace('font-size:15px">' + esc(it0.name), 'font-size:22px;line-height:1.15">' + esc(it0.name)) +
+      '<div style="font-size:14px;color:#374151">On hand now: <b>' + num(it0.qty) + ' ' + esc(it0.unit) + '</b>' + (it0.loc ? ' · Shelf <b>' + esc(it0.loc) + '</b>' : '') + '</div>' +
+      '<button class="btn y" style="min-height:64px;font-size:20px" data-a="finish" ' + (S.busy || !(c0.qty > 0 || S.mode === 'count') ? 'disabled' : '') + '>' + (S.busy ? 'Saving…' : 'Done: ' + VERB[S.mode].replace('Save count of', 'count') + ' ' + num(c0.qty) + ' ' + esc(it0.unit)) + '</button>' +
+      '<button class="link" data-a="cancelitem">Cancel, don\'t save this one</button>';
+  }
+  const last = S.recent[0];
+  return '<button class="big" style="min-height:190px" data-a="camera">' + ICON.scan + '<b>' + (S.recent.length ? 'Scan next item' : 'Scan a label') + '</b><span>The item pops up as soon as it scans.</span></button>' +
+    '<form id="typed" style="display:flex;gap:8px"><input class="in" id="code" placeholder="Or type a code / use a handheld scanner" autocomplete="off" autocapitalize="characters"><button class="btn k" style="width:auto;padding:0 18px">Go</button></form>' +
     '<button class="link" data-a="photo">Camera not working? Take a photo of the label</button>' +
     (S.unknown ? '<div style="border:2px solid var(--k);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px"><div style="font-weight:700;font-size:16px">' + esc(S.unknown) + ' isn\'t in the system yet</div><button class="btn y" data-a="addunknown">Add it as new material</button><button class="link" data-a="dismissunknown">Never mind</button></div>' : '') +
-    (n ? '' : '<p class="note" style="text-align:center">Nothing scanned yet.</p>') + lines +
-    '<div class="foot"><button class="btn ' + (n ? 'y' : '') + '" data-a="finish" ' + (n && !S.busy ? '' : 'disabled') + '>' + (S.busy ? 'Saving…' : n ? VERB[S.mode] + ' ' + n + ' item' + (n > 1 ? 's' : '') : 'Scan something first') + '</button></div>';
+    (S.recent.length ? '<div class="small" style="margin-top:4px">SAVED SO FAR</div>' + S.recent.slice(0, 8).map((r) => '<div class="row" style="min-height:0;padding:10px 14px"><span style="font-size:15px">' + esc(r.name) + '</span><b>' + esc(r.text) + '</b></div>').join('') +
+      (last ? '<button class="link" style="color:#1d4ed8" data-a="undolast">Undo the last one (' + esc(last.name) + ')</button>' : '') : '') +
+    '<div class="foot"><button class="btn" data-a="finished">' + (S.fromJob ? 'Finished, back to the job' : 'Finished') + '</button></div>';
 };
 
 V.done = () => {
@@ -452,7 +462,6 @@ V.catRows = () => {
   const words = S.catQ.toLowerCase().split(/\s+/).filter(Boolean);
   let list = S.lowOnly ? lowItems() : items;
   if (words.length) list = list.filter((it) => { const t = (it.code + ' ' + it.name + ' ' + (it.old_codes || []).join(' ') + ' ' + (it.loc || '')).toLowerCase(); return words.every((w) => t.includes(w)); });
-  const outOnJobs = (id) => jobs.reduce((t, j) => t + stillOut(j.id, id), 0);
   return '<div class="small">' + (words.length ? list.length + ' found' : S.lowOnly ? list.length + ' below their minimum' : 'All ' + list.length + ' items, A to Z by code') + '</div>' +
     list.slice(0, 60).map((it) => {
       const open = S.catOpen === it.id; const low = it.min_qty != null && +it.qty < +it.min_qty;
@@ -463,7 +472,11 @@ V.catRows = () => {
             .map(([l, f, v]) => '<label class="lbl">' + l + '<input class="in" id="ed-' + f + '" value="' + esc(v) + '"' + (f === 'cost' || f === 'min_qty' ? ' inputmode="decimal"' : '') + '></label>').join('') +
           '<div class="grid2"><button class="btn y" data-a="saveedit" data-v="' + it.id + '">Save</button><button class="btn" data-a="canceledit">Cancel</button></div></div>';
       } else if (open) {
-        body = '<div style="display:flex;gap:12px;align-items:center;padding:0 12px 12px"><div class="qr">' + qrSvg(it.code, 84) + '</div><div style="font-size:14px;flex:1"><div>On hand: <b>' + num(it.qty) + ' ' + esc(it.unit) + '</b></div><div>Shelf: <b>' + esc(it.loc || 'Not set') + '</b></div><div>Out on jobs: <b>' + num(outOnJobs(it.id)) + '</b></div><div>Cost: <b>' + (it.cost != null ? money(it.cost) : 'Not set') + '</b></div>' + (it.min_qty != null ? '<div>Reorder below: <b>' + num(it.min_qty) + '</b></div>' : '') + '</div></div>' +
+        body = '<div style="display:flex;gap:12px;align-items:center;padding:0 12px 12px"><div class="qr">' + qrSvg(it.code, 84) + '</div><div style="font-size:14px;flex:1;display:flex;flex-direction:column;gap:6px">' +
+          '<div><div class="small">ON HAND (HOW MANY WE HAVE)</div><b style="font-size:20px">' + num(it.qty) + ' ' + esc(it.unit) + '</b></div>' +
+          '<div><div class="small">SHELF (WHERE IT IS KEPT)</div><b>' + esc(it.loc || 'Not set') + '</b></div>' +
+          '<div><div class="small">COST ' + (!it.unit || it.unit === 'pcs' ? 'EACH' : 'PER ' + esc(it.unit.toUpperCase())) + '</div><b>' + (it.cost != null ? money(it.cost) : 'Not set') + '</b></div>' +
+          (it.min_qty != null ? '<div><div class="small">REORDER WHEN BELOW</div><b>' + num(it.min_qty) + '</b></div>' : '') + '</div></div>' +
           '<div class="grid2" style="padding:0 12px 12px"><button class="btn" data-a="printitem" data-v="' + it.id + '">Print label</button><button class="btn" data-a="edit" data-v="' + it.id + '">Edit</button></div>';
       }
       return '<div style="background:var(--g);border-radius:12px;border:2px solid ' + (open ? 'var(--k)' : 'transparent') + '"><button data-a="catopen" data-v="' + it.id + '" style="width:100%;display:flex;gap:10px;align-items:center;text-align:left;background:transparent;border:0;padding:10px 12px;min-height:52px"><span class="mono" style="font-size:15px;min-width:84px">' + esc(it.code) + '</span><span style="flex:1;min-width:0;font-size:15px">' + esc(it.name) + '</span><span style="font-size:14px;font-weight:700;color:' + (low ? 'var(--red)' : 'var(--k)') + '">' + num(it.qty) + '</span></button>' + body + '</div>';
@@ -487,7 +500,7 @@ function softRender() {
 // ---------- typing (update only what depends on the text) ----------
 document.addEventListener('input', (e) => {
   const el = e.target;
-  if (el.dataset.qty != null) { const i = +el.dataset.qty; const v = parseFloat(el.value); if (S.cart[i] && !isNaN(v)) S.cart[i].qty = Math.max(0, v); return; }
+  if (el.dataset.qty != null) { const i = +el.dataset.qty; const v = parseFloat(el.value); if (S.cart[i] && !isNaN(v)) { S.cart[i].qty = Math.max(0, v); const it = items.find((x) => x.id === S.cart[i].item); const fb = document.querySelector('[data-a="finish"]'); if (fb && it && !S.busy) { fb.textContent = 'Done: ' + VERB[S.mode].replace('Save count of', 'count') + ' ' + num(S.cart[i].qty) + ' ' + it.unit; fb.disabled = !(S.cart[i].qty > 0 || S.mode === 'count'); } } return; }
   const k = el.dataset.in; if (!k) return;
   const v = el.value;
   if (k.includes('.')) { const [o, f] = k.split('.'); S[o][f] = f === 'code' ? v.toUpperCase() : v; if (f === 'name' && o === 'jb') S.jb.code = null; if (o === 'nm' && f === 'name') { S.nm.code = null; S.nm.size = null; } } else S[k] = v;
@@ -519,23 +532,18 @@ function addScan(raw) {
   const it = byCode(code);
   if (!it) { S.unknown = code.toUpperCase(); camMsg('<b>' + esc(code) + '</b> isn\'t in the system. Close the camera to add it.'); render(); return 'unknown'; }
   S.unknown = null;
-  const at = S.cart.findIndex((c) => c.item === it.id);
-  if (S.mode === 'count') { if (at < 0) S.cart.unshift({ item: it.id, qty: +it.qty || 0, cond: 'good' }); }
-  else if (at >= 0) S.cart[at].qty += step(it);
-  else S.cart.unshift({ item: it.id, qty: step(it), cond: 'good' });
-  const c = S.cart.find((x) => x.item === it.id);
-  camMsg('<b>' + esc(it.code) + '</b> ' + esc(it.name) + ' · ' + num(c.qty) + ' ' + esc(it.unit) + ' &nbsp;(' + S.cart.length + ' item' + (S.cart.length > 1 ? 's' : '') + ')');
-  render(); return 'ok';
+  S.cart = [{ item: it.id, qty: S.mode === 'count' ? (+it.qty || 0) : step(it), cond: 'good' }];
+  render(); setTimeout(() => { const q = document.querySelector('[data-qty="0"]'); if (q) { q.focus(); q.select(); } }, 60); return 'ok';
 }
 let camStream = null, camTimer = null, camDet = null, camOnCode = null, lastHit = '', lastHitT = 0;
 const camCv = document.createElement('canvas'); const camCx = camCv.getContext('2d', { willReadFrequently: true });
 function camMsg(h) { $('#camlast').innerHTML = h; }
-async function openCam(what, onCode) {
+async function openCam(what, onCode, quiet) {
   camOnCode = onCode;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) { toast('Live camera needs the https:// address. Taking a photo instead.'); photoFor(onCode); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) { if (quiet) return; toast('Live camera needs the https:// address. Taking a photo instead.'); photoFor(onCode); return; }
   try { camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
-  catch (e) { toast('Camera blocked. Allow the camera for this site in settings, or use the photo link.', 5000); return; }
-  const v = $('#vid'); v.srcObject = camStream; $('#cam').classList.add('on'); $('#camwhat').textContent = what; camMsg(''); lastHit = '';
+  catch (e) { if (quiet) return; toast('Camera blocked. Allow the camera for this site in settings, or use the photo link.', 5000); return; }
+  const v = $('#vid'); v.srcObject = camStream; $('#cam').classList.add('on'); $('#camwhat').textContent = what; camMsg(''); if (quiet) lastHitT = Date.now(); else lastHit = '';
   try { await v.play(); } catch (e) {}
   camDet = null;
   if ('BarcodeDetector' in window) { try { const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) camDet = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'upc_a'] }); } catch (e) {} }
@@ -598,8 +606,10 @@ async function finish() {
     }
     if (S.mode === 'receive' && S.supplier) { const L = JSON.parse(localStorage.getItem('suppliers') || '[]'); localStorage.setItem('suppliers', JSON.stringify([S.supplier, ...L.filter((x) => x !== S.supplier)].slice(0, 4))); }
     await loadJobTx();
-    Object.assign(S, { busy: false, screen: 'done', doneLines: done, doneOff: off, lastBatch: batch, doneJob: S.jobId, cart: [] });
+    if (done.length) { S.recent.unshift({ ...done[0], batch }); toast('Saved: ' + done[0].text + ' ' + done[0].name); }
+    Object.assign(S, { busy: false, cart: [] });
     render();
+    if (S.fromCam) A.camera(true);
   } catch (e) {
     S.busy = false; render(); toast('Not saved: ' + (e.message || e), 6000);
     if (done.length) { try { await sb.rpc('undo_batch', { p_batch: batch }); await loadItems(); } catch (x) {} }
@@ -634,16 +644,19 @@ const A = {
   shop() { go({ jobId: null, target: 'Shop / truck stock', screen: 'scan' }); },
   supplier(v) { S.supplier = v; render(); },
   startrec() { go({ target: S.supplier.trim() || 'Supplier', screen: 'scan' }); },
-  pickshelf(v) { const list = items.filter((i) => i.loc === v).map((i) => ({ item: i.id, qty: +i.qty || 0, cond: 'good' })); go({ target: v, screen: 'scan', cart: list }); toast('Change any number that\'s off, then save.', 3500); },
+  pickshelf(v) { go({ target: v, screen: 'scan', cart: [], recent: [] }); },
   spot() { go({ target: 'Spot count', screen: 'scan', cart: [] }); },
-  camera() { openCam((MODES[S.mode] || 'Scan') + (S.target ? ' · ' + S.target : ''), (c) => { const r = addScan(c); return r === 'unknown' ? 'close' : null; }); },
-  photo() { photoFor((c) => addScan(c)); },
+  camera(auto) { auto = auto === true; S.fromCam = true; openCam((MODES[S.mode] || 'Scan') + (S.target ? ' · ' + S.target : ''), (c) => { const r = addScan(c); return r === 'ok' || r === 'unknown' ? 'close' : null; }, auto); },
+  photo() { S.fromCam = false; photoFor((c) => addScan(c)); },
   rm(i) { S.cart.splice(+i, 1); render(); },
   plus(i) { const c = S.cart[+i]; c.qty = +c.qty + step(items.find((x) => x.id === c.item)); render(); },
   minus(i) { const c = S.cart[+i]; c.qty = Math.max(0, +c.qty - step(items.find((x) => x.id === c.item))); render(); },
   good(i) { S.cart[+i].cond = 'good'; render(); },
   scrap(i) { S.cart[+i].cond = 'scrap'; render(); },
   finish,
+  cancelitem() { go({ cart: [] }); },
+  finished() { closeCam(); if (S.fromJob) return go({ screen: 'job', job: S.fromJob, mode: null, cart: [], fromJob: null, recent: [] }); A.home(); },
+  undolast: async () => { const r = S.recent[0]; if (!r) return; const { error } = await sb.rpc('undo_batch', { p_batch: r.batch }); if (error) return toast('Undo failed: ' + error.message); await loadItems(); await loadJobTx(); S.recent.shift(); toast('Undone: ' + r.name); render(); },
   addunknown() { go({ screen: 'label', kind: 'material', fromUnknown: S.unknown, retTo: S.mode, unknown: null, printed: false, nm: { name: '', size: null, unit: 'pcs', shelf: '', code: null } }); },
   dismissunknown() { go({ unknown: null }); },
   again() { go({ screen: S.mode === 'count' ? 'setup' : 'scan', cart: [], lastBatch: null }); },
@@ -673,7 +686,7 @@ const A = {
   printsaved() { printLabels([{ code: S.saved.code, name: S.saved.name, sub: S.saved.loc ? 'Shelf ' + S.saved.loc : '' }]); S.printed = true; render(); },
   aftersave() {
     const it = items.find((i) => i.id === S.saved.id);
-    if (S.retTo) { const m = S.retTo; S.cart.unshift({ item: it.id, qty: m === 'count' ? 0 : step(it), cond: 'good' }); return go({ screen: 'scan', mode: m, fromUnknown: null, retTo: null }); }
+    if (S.retTo) { const m = S.retTo; S.cart = [{ item: it.id, qty: m === 'count' ? 0 : step(it), cond: 'good' }]; S.fromCam = false; return go({ screen: 'scan', mode: m, fromUnknown: null, retTo: null }); }
     go({ mode: 'receive', screen: 'setup', supplier: 'CED', po: '', cart: [{ item: it.id, qty: 1, cond: 'good' }], jobId: null });
   },
   another() { go({ screen: 'label', printed: false, fromUnknown: null, retTo: null, nm: { name: '', size: null, unit: 'pcs', shelf: '', code: null }, jb: { name: '', addr: '', shelf: '', code: null } }); },
@@ -717,15 +730,14 @@ const A = {
   },
 };
 function confirmLeave() { return confirm('Leave without saving these ' + S.cart.length + ' scanned items?'); }
-function go(p) { Object.assign(S, p); render(); }
+function go(p) { if (p.screen === 'scan' && ['setup', 'job', 'home', 'jobs'].includes(S.screen)) S.recent = []; Object.assign(S, p); render(); }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   const f = A[b.dataset.a]; if (f) { e.preventDefault(); f(b.dataset.v); }
 });
 document.addEventListener('submit', (e) => {
-  if (e.target.id === 'typed') { e.preventDefault(); const el = $('#code'); const v = el.value.trim(); el.value = ''; if (v) addScan(v); setTimeout(() => { const c = $('#code'); c && c.focus(); }, 0); }
+  if (e.target.id === 'typed') { e.preventDefault(); const el = $('#code'); const v = el.value.trim(); el.value = ''; S.fromCam = false; if (v) addScan(v); setTimeout(() => { const c = $('#code'); c && c.focus(); }, 0); }
 });
-document.addEventListener('change', (e) => { if (e.target.dataset.qty != null) render(); });
 
 // ---------- start ----------
 async function start() {
