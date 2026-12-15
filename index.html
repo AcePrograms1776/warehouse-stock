@@ -622,7 +622,7 @@ const A = {
     closeCam();
     if (S.screen === 'scan' && S.fromJob) return go({ screen: 'job', job: S.fromJob, mode: null, cart: [], fromJob: null });
     if (S.screen === 'scan' && S.cart.length && !confirmLeave()) return;
-    const to = { setup: 'home', scan: S.mode === 'count' || S.mode === 'receive' || S.mode === 'out' || S.mode === 'return' ? 'setup' : 'home', done: 'home', label: S.fromUnknown ? 'scan' : S.fromJobs ? 'jobs' : 'home', saved: 'label', jobs: 'home', job: 'jobs', catalog: 'home' }[S.screen] || 'home';
+    const to = { setup: 'home', scan: S.mode === 'receive' || S.mode === 'out' || S.mode === 'return' ? 'setup' : 'home', done: 'home', label: S.fromUnknown ? 'scan' : S.fromJobs ? 'jobs' : 'home', saved: 'label', jobs: 'home', job: 'jobs', catalog: 'home' }[S.screen] || 'home';
     if (S.screen === 'label' && S.fromUnknown) return go({ screen: 'scan', mode: S.retTo, fromUnknown: null });
     go({ screen: to, cart: to === 'setup' || to === 'home' ? [] : S.cart, delArm: false, catOpen: null, catEdit: null });
   },
@@ -631,6 +631,7 @@ const A = {
   sel(v) { go({ sel: v }); },
   go() {
     if (S.sel === 'label') return go({ screen: 'label', kind: 'job', fromJobs: false, fromUnknown: null, printed: false, nm: { name: '', size: null, unit: 'pcs', shelf: '', code: null }, jb: { name: '', addr: '', shelf: '', code: null } });
+    if (S.sel === 'count') { go({ mode: 'count', screen: 'scan', cart: [], jobId: null, target: 'Count', unknown: null, fromJob: null }); return A.camera(); }
     go({ mode: S.sel, screen: 'setup', cart: [], jobId: null, target: null, jobQ: '', supplier: S.sel === 'receive' ? 'CED' : '', po: '', unknown: null, fromJob: null });
   },
   pickjob(id) { const j = jobs.find((x) => x.id === id); go({ jobId: id, target: j.name, screen: 'scan' }); },
@@ -659,7 +660,7 @@ const A = {
   undolast: async () => { const r = S.recent[0]; if (!r) return; const { error } = await sb.rpc('undo_batch', { p_batch: r.batch }); if (error) return toast('Undo failed: ' + error.message); await loadItems(); await loadJobTx(); S.recent.shift(); toast('Undone: ' + r.name); render(); },
   addunknown() { go({ screen: 'label', kind: 'material', fromUnknown: S.unknown, retTo: S.mode, unknown: null, printed: false, nm: { name: '', size: null, unit: 'pcs', shelf: '', code: null } }); },
   dismissunknown() { go({ unknown: null }); },
-  again() { go({ screen: S.mode === 'count' ? 'setup' : 'scan', cart: [], lastBatch: null }); },
+  again() { go({ screen: 'scan', cart: [], lastBatch: null }); },
   undo: async () => { if (!S.lastBatch) return; const { error } = await sb.rpc('undo_batch', { p_batch: S.lastBatch }); if (error) return toast('Undo failed: ' + error.message); await loadItems(); await loadJobTx(); toast('Undone.'); go({ screen: 'home', mode: null, lastBatch: null }); },
   kind(v) { go({ kind: v, printed: false }); },
   unit(v) { S.nm.unit = v; render(); },
