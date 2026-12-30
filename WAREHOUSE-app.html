@@ -88,6 +88,12 @@ h2{margin:0;font:700 34px/1.05 "Barlow Condensed",Barlow,sans-serif}
 .pwrow button{position:absolute;right:4px;top:4px;bottom:4px;width:68px;border:0;background:none;font-size:14px;font-weight:700;text-decoration:underline}
 .err{color:var(--red);font-weight:600;font-size:15px;margin:0;min-height:20px}
 .off{color:var(--red)}
+/* material list */
+.catbar{position:sticky;top:var(--hh,70px);z-index:3;background:#fff;display:flex;gap:8px;margin:-16px -16px 0;padding:12px 16px 8px}
+#jump{width:112px;flex:none;padding:12px 8px;font-weight:600;border-color:var(--k);background:var(--y)}
+section[data-sec]{display:flex;flex-direction:column;gap:8px;scroll-margin-top:calc(var(--hh,70px) + 66px)}
+h3.sec{position:sticky;top:calc(var(--hh,70px) + 69px);z-index:2;margin:6px 0 0;padding:7px 12px;background:var(--k);color:#fff;border-radius:8px;font:700 20px/1.1 "Barlow Condensed",Barlow,sans-serif;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h3.sec small{font:600 14px Barlow,sans-serif;color:var(--y)}
 /* live camera */
 #cam{position:fixed;inset:0;background:#000;z-index:200;display:none;flex-direction:column}
 #cam.on{display:flex}
@@ -130,7 +136,7 @@ h2{margin:0;font:700 34px/1.05 "Barlow Condensed",Barlow,sans-serif}
   <form id="loginform">
     <img class="logo" src="icon-192.png" alt="">
     <label class="lbl" for="em">Email</label><input class="in" id="em" type="email" autocomplete="username" required>
-    <label class="lbl" for="pw">Password</label><div class="pwrow"><input class="in" id="pw" type="password" autocomplete="current-password" required><button type="button" id="showpw">Show</button></div>
+    <label class="lbl" for="pw">Password</label><div class="pwrow"><input class="in" id="pw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required><button type="button" id="showpw">Show</button></div>
     <button class="btn y" id="loginbtn" style="margin-top:8px">Sign in</button>
     <p class="err" id="loginmsg" role="status"></p>
     <p class="note">You stay signed in on this device. Forgot your password? Ask the owner to set a new one.</p>
@@ -176,10 +182,16 @@ function qrSvg(text, px) {
 }
 
 // ---------- part-number suggestion (CED style) ----------
+// .5 = 0.50 = 1/2, 1.25 = 1-1/4 (only the real pipe fractions; 11.8 stays 11.8)
+const FRACS = { 5: '1/2', 25: '1/4', 75: '3/4', 125: '1/8', 375: '3/8', 625: '5/8', 875: '7/8' };
+const toFractions = (t) => String(t || '').replace(/(\d*)\.(\d+)/g, (m, w, d) => { d = d.replace(/0+$/, ''); w = w.replace(/^0+/, ''); if (!d) return w || '0'; return FRACS[d] ? (w ? w + '-' : '') + FRACS[d] : m; });
 function suggestCode(name, sizeText, taken) {
+  name = toFractions(name); sizeText = toFractions(sizeText);
+  const SCH = /\bsch(?:ed(?:ule)?)?\.?[\s-]*(40|80)\b/i; // schedule 80 goes in the code (COND8012), schedule 40 does not (COND12)
+  const sch = (name.match(SCH) || [])[1] || '';
   const PH = [
     ['non metallic liquid tight connector','NMLTC'],['liquid tight connector','NMLTC'],['non metallic liquid tight','NMLT'],['liquid tight','NMLT'],['nmlt','NMLT'],
-    ['pvc terminal adapter','TA'],['terminal adapter','TA'],['male adapter','MA'],['pvc connector','TA'],['pvc conn','TA'],
+    ['female adapter','FA'],['pvc terminal adapter','TA'],['terminal adapter','TA'],['male adapter','MA'],['pvc connector','TA'],['pvc conn','TA'],
     ['pvc coupling','PC'],['pvc coup','PC'],['pvc coups','PC'],['pvc 90','P90'],['pvc elbow','P90'],['pvc lb','LB'],['lb','LB'],['pvc strap','PS'],['pvc straps','PS'],['pvc box','PJB'],['pvc','PVC'],
     ['plastic bushing','PB'],['bushing','PB'],
     ['emt connector','EC'],['emt conn','EC'],['emt coupling','ECP'],['emt strap','ES'],['emt','EMT'],
@@ -208,7 +220,7 @@ function suggestCode(name, sizeText, taken) {
     if (/^\d+$/.test(t)) return t;
     return null;
   };
-  let words = String(name || '').toLowerCase().replace(/[(),]/g, ' ').replace(/\b(\d+)\s+(\d\/\d)/g, '$1-$2').replace(/-(?=[a-z])/g, ' ').split(/\s+/).filter(Boolean);
+  let words = name.replace(SCH, ' ').toLowerCase().replace(/[(),]/g, ' ').replace(/\b(\d+)\s+(\d\/\d)/g, '$1-$2').replace(/-(?=[a-z])/g, ' ').split(/\s+/).filter(Boolean);
   let sizes = [], color = '', abbr = '';
   words = words.reduce((o, w) => { if (w === 'gang' && o.length && /^\d$/.test(o[o.length - 1])) { o[o.length - 1] += 'g'; return o; } o.push(w); return o; }, []);
   const rest = [];
@@ -222,6 +234,11 @@ function suggestCode(name, sizeText, taken) {
     if (abbr) break;
   }
   const left = rest.filter((_, i) => !used.has(i));
+  // plain PVC pipe is COND; a PVC part we don't know (cap, sweep...) stays PVC
+  const pipeWord = (w) => ['conduit','cond','pipe','stick','sticks'].includes(w);
+  if ((abbr === 'PVC' || (!abbr && sch && left.some(pipeWord))) && left.every((w) => pipeWord(w) || STOP.has(w) || COLORS[w] || /^\d+('|ft)?$/.test(w))) {
+    abbr = 'COND'; for (let i = left.length - 1; i >= 0; i--) if (pipeWord(left[i]) || /^\d+('|ft)$/.test(left[i])) left.splice(i, 1);
+  }
   for (const w of left) {
     if (COLORS[w]) { color = COLORS[w]; continue; }
     if (/^\d+$/.test(w)) { sizes.push(w); continue; }
@@ -231,7 +248,7 @@ function suggestCode(name, sizeText, taken) {
   if (!abbr || abbr === 'X') abbr = left.filter((w) => !STOP.has(w) && !COLORS[w] && !/^\d+$/.test(w)).map((w) => (w.length <= 3 ? w : w[0])).join('').toUpperCase().slice(0, 8) || 'NEW';
   else abbr = abbr.replace(/X+$/, '');
   if (sizeText && sizeText.trim()) { sizes = []; for (const t of sizeText.trim().toLowerCase().split(/\s+/)) { const z = sizeOf(t); if (z) sizes.push(z); } }
-  let code = (abbr + sizes.join('') + color).toUpperCase();
+  let code = (abbr + (sch === '80' ? '80' : '') + sizes.join('') + color).toUpperCase();
   const base = code; const T = taken instanceof Set ? taken : new Set((taken || []).map((c) => String(c).toUpperCase()));
   for (const x of 'BCDEFGHJKLMNPQRSTUVWXYZ') { if (!T.has(code)) break; code = base + x; }
   const detected = (String(name).match(/#\d+|\d+(?:[- ]\d\/\d|\/\d+)"?|\d+"|\b\d+\s?(?:a|amp)\b|\b\d\s?(?:g|gang)\b/gi) || []).join(' ');
@@ -245,6 +262,163 @@ function jobCodeFor(name) {
   return c;
 }
 
+// ---------- sections of the material list (which part goes with which) ----------
+// [section, extra search words, test on "name ~code"]. The first test that fits wins; SECTIONS below is the order on the screen.
+const SECTION_RULES = [
+  ['Tools and bits', '', /hole saw|\bbit\b|speedbor|scr- ?drvr|klein|combination tool|drill tap|fish light|coveralls|wire str/],
+  ['PVC glue', 'cement', /pvc cement|\bglue\b/],
+  ['Wiremold', 'raceway', /~(endf|entf)|wiremold|wire mold|~wm/],
+  ['Fans and vents', 'exhaust', /\bcfm\b|exhaust|eave vent|duct/],
+  ['Smoke and CO detectors', '', /smoke/],
+  ['Chimes and doorbells', '', /chime|doorbell t/],
+  ['Transformers and drivers', '', /transformer|12v trans|\bdriver\b/],
+  // conduit and fittings
+  ['90s', '90 elbow', /\b90'?s?\b(?!.*(400|wiremold|flat))|~p90|90 ?d(eg)?\b.*(flex|elbow)|~(e90|flx90)/],
+  ['LBs', 'lb', /\blbs?\b|type-lb|~lb/],
+  ['Couplings', 'coupling', /\bcoup(s|ling|lings)?\b/],
+  ['Liquid tight and Carflex', 'nmlt connector', /liq(uid)? ?tig|l\/?t pvc|\blt pvc|carflex|nmlt/],
+  ['TAs (PVC connectors)', 'ta terminal adapter connector pvc', /pvc conn|terminal adap|\bta\b|~ta\d/],
+  ['Female and male adapters', 'fa ma', /(female|male) adapter|~(fa|ma)\d/],
+  ['Locknuts', 'ln', /lock ?nut|die cast loc|~ln\d/],
+  ['Plastic bushings', 'pb', /bushing|~pb\d/],
+  ['Straps and hangers', 'strap', /\bstraps?\b|2h steel|conduit hang|jiffy|stl strap/],
+  ['Nipples and washers', '', /nipple|wash(er)?\b|~rw\d/],
+  ['PVC, FS and bell boxes', 'box', /pvc (boxes|box\b(?! adap)|4x4|fd box)|\bfs\b|bell box|w covers|box adap|junction box|npt tapped|w\/p box|stucco|~ds47|cvr for/],
+  ['PVC conduit (pipe)', 'pvc cond conduit pipe', /~(cond\d|pvc\d)|^\S+ pvc$|pvc.*(conduit|sch\w*[ -]?[48]0|pipe)|(conduit|sch\w*[ -]?[48]0|pipe).*pvc/],
+  ['Rigid and galvanized conduit', '', /galvani?z?ed ?(cond|s\b)|glvan|conduit 1\/2|\bemt\b|rigid/],
+  ['Flex and flex connectors', '', /\bflex\b(?! duct)|sqz|~flx/],
+  ['MC, Romex and cord connectors', 'connector', /mc conn|mc ins|nmc conn|romex conn|crd con|cord conn|\bmc straps|ent sna/],
+  // wire
+  ['THHN and ground wire', 'wire', /thhn|solid ~sol|^\d\/0( wire)? ~/],
+  ['Speaker, TV, data and low voltage wire', 'cable', /speaker wire|cat 5\/6e|tv wire|doorbell wire|lv wire|port cbl/],
+  ['Romex (NM-B)', 'wire', /romex nm|nm-b/],
+  ['MC cable', 'wire', /mc cable|\d\/\d (a \S+ )?mc\b|^mc 12/],
+  ['UF, SEU and other cable', 'wire', /\buf\b|\bseu\b|\/3 a ?6\/3|svc entr/],
+  // service
+  ['Breakers and AFCI', 'breaker', /breaker|\bafci( ~|$)|-pole gf|tandem|sqd qo|sq d \d|~(af\dp|gf\dp|br\dp)/],
+  ['Panels and disconnects', '', /panel|(indoor|outdoor)\b.*(main|cover|mlo|~pnl)|~pnl|disconnect|disc sw|\bcb\b|~disc|ld-cntr|~cb\d/],
+  ['Meters, risers and weatherheads', '', /meter|riser|weatherhead|b[ -]hub|hub|bootie|guy wire|sill plate|eyehook|\blugs?\b/],
+  ['Grounding', 'ground', /\bground(ing|s)?\b.*(rod|clamp|bar|bridge|galv)|comm ground|ground rod|acorn|water clamp|815880|bridge$/],
+  // boxes
+  ['Floor boxes', '', /floor ?box|floor outlet|fd box/],
+  ['Mud rings and extension rings', 'ring', /\brings?\b|ext comb/],
+  ['Cut-in boxes', 'old work box', /cut-ins?|cut in|madison/],
+  ['Fan and ceiling boxes', 'box', /fan (box|brace|oct|pancake|support|remodel)|light pancake|ceil box|fixture box/],
+  ['New construction and plastic boxes', 'box', /new const|nail on|plastic outlet|plstc outlet|c round|box extender/],
+  ['Metal boxes and covers', 'box', /handy|cluster cover|round white cover|4 sq|4" sq|4in sq|4in oct|oct box|gang metal|sq ext|sw(itch)? box|sw box|stud box|cy box|outlet box|extension metal|4x ?4 blanks|2d switch|gangable/],
+  ['Box brackets and supports', '', /bracket|box supp|stand[ -]?off|caddy|stud ins|sft plt|~lv1\b|safe-t/],
+  // devices
+  ['Smart controls (Caseta, Pico, RadioRA)', '', /pico|lutron bridge|radio ra (3|connect|rep)/],
+  ['Dimmers', 'dimmer', /dimm?er|\bdmr\b|\bdim\b|\bdiva\b|~dm\d/],
+  ['Timers, sensors and photocells', '', /timer|time (clock|switch)|occupancy|occ\/vac|photoco?e?n?t?c?ell?|photocontrol|\bsensr\b|vizia/],
+  ['Weatherproof covers', 'in-use cover', /in-use|wr (cvr|gfci rcpt cover|gry|cover)|weather-resistant (blank|dup|rcpt)|wr .*cvr|cover w\/gas|marine outlet wr|red (lever|handle)/],
+  ['RS covers', 'raised cover', /\brs\b(?!.*(quad))/],
+  ['Outlets: GFCI and AFCI', 'outlet gfci gfi receptacle', /(gfci|gfi|afci|arc fault)(?!.*(plate|~l804))|afci\/ df/],
+  ['Plates', 'plate cover', /plates?\b|screwless|wallplate|\bpl( |$)|decora\/gfci|~l804|blank (plate|insert)|gfci p|duplex cover|cover plate|jack plate|brush/],
+  ['Switches', 'switch', /switch|\bsw\b|~(l56|sw)|~l1451/],
+  ['Dryer, range and special outlets', 'outlet receptacle', /dryer|range|twist lock|marine|clock (outlet|hangar)|clock outlet|flush rec|flush rcpt/],
+  ['Outlets', 'outlet receptacle', /outlet|recep|rcpt|dplx rc\b|\brcp\b|20 amp comn|\bquad\b/],
+  ['Plugs and cords', '', /\bplug\b|bldplug|twist plg|cord cap|conn 20a|cord(?!s (xenon|led))|\btails\b|whip|3ft/],
+  ['Phone, TV and data jacks', '', /jack|4-term|tv conn|phone|cable splitter|f-type/],
+  // lighting
+  ['Recessed cans', 'can recessed', /led can|remodel( |$)(?!box)|can housing|mini can|can clips|low-voltage remodel|ri housing/],
+  ['Can trims and retrofits', 'can trim recessed', /\btrim\b(?!.*puck)(?!.*~puck)|retro|baffle|~el4\b/],
+  ['Slim recessed lights (Lotus, Topaz)', 'can recessed wafer', /lotus|topaz/],
+  ['LED tape and channel', '', /tape (light|lite|conn)|led channel/],
+  ['Under-cabinet and puck lights', '', /under-?cab|undrcb|undercab|kichler|puck|xenon|led mod|cords led/],
+  ['Ballasts, sockets and tubes', 'bulb', /ballast|elc blst|fo32|tubes|led bulbs|tombstone|t-8/],
+  ['Bulbs and lamps', 'bulb', /\bpar ?\d|\bmr[ -]?16|bulb|\blamps?\b(?!hold)|br ?\d\d|70par|bi pin|fluorescent lamp|r-20|eco lamp|incand/],
+  ['Light fixtures, floods and exit lights', 'light', /fixture|wrap|flood|emg|em light|exit|night buster|motion|\bfx\b|flrfx|art light|keyless|lamp ?h|lmphldr|dusk to dawn|brz 360|emergency|flds|landscape led|temp light|battery pack|track/],
+  ['Garden posts and landscape', '', /post|landscape/],
+  ['Fans and vents', 'exhaust', /\bfan\b/],
+  // supplies
+  ['Splices and wire nuts', 'wire nut', /splice|insul-tap|wire conn|crimp/],
+  ['Screws and anchors', '', /screw|anch|toggle|10x1|\bscr\b|ppts|ppb|fpms|thread rod|blue plastic an|pan head/],
+  ['Ties, staples and tape', '', /tie|cbl|staple|tape/],
+  ['Misc supplies', '', /batter|\bbat\b|caulk|putty|lube|misc|flashguard|ko seal|kickplate|cover clip|generator/],
+];
+const SECTIONS = ['PVC conduit (pipe)', '90s', 'LBs', 'Couplings', 'TAs (PVC connectors)', 'Female and male adapters', 'Locknuts', 'Plastic bushings', 'Straps and hangers', 'PVC, FS and bell boxes', 'PVC glue',
+  'Liquid tight and Carflex', 'Flex and flex connectors', 'Rigid and galvanized conduit', 'Nipples and washers', 'MC, Romex and cord connectors',
+  'Outlets', 'Outlets: GFCI and AFCI', 'Dryer, range and special outlets', 'Switches', 'Dimmers', 'Smart controls (Caseta, Pico, RadioRA)', 'Timers, sensors and photocells', 'Plates', 'RS covers', 'Weatherproof covers', 'Plugs and cords', 'Phone, TV and data jacks',
+  'Recessed cans', 'Can trims and retrofits', 'Slim recessed lights (Lotus, Topaz)', 'Under-cabinet and puck lights', 'LED tape and channel', 'Light fixtures, floods and exit lights', 'Bulbs and lamps', 'Ballasts, sockets and tubes', 'Garden posts and landscape', 'Transformers and drivers',
+  'Romex (NM-B)', 'MC cable', 'THHN and ground wire', 'UF, SEU and other cable', 'Speaker, TV, data and low voltage wire',
+  'Cut-in boxes', 'New construction and plastic boxes', 'Metal boxes and covers', 'Fan and ceiling boxes', 'Floor boxes', 'Mud rings and extension rings', 'Box brackets and supports', 'Wiremold',
+  'Breakers and AFCI', 'Panels and disconnects', 'Meters, risers and weatherheads', 'Grounding',
+  'Fans and vents', 'Smoke and CO detectors', 'Chimes and doorbells', 'Splices and wire nuts', 'Screws and anchors', 'Ties, staples and tape', 'Tools and bits', 'Misc supplies', 'Everything else'];
+function autoSection(it) {
+  const t = (it.name + ' ~' + it.code).toLowerCase();
+  const r = SECTION_RULES.find((x) => x[2].test(t));
+  return r ? r[0] : 'Everything else';
+}
+const sectionMemo = new Map();
+// a section picked by hand (Edit > Section) wins over the automatic one
+function sectionOf(it) {
+  if (it.cat && SECTIONS.includes(it.cat)) return it.cat;
+  const k = it.name + '|' + it.code; let v = sectionMemo.get(k); if (!v) sectionMemo.set(k, v = autoSection(it)); return v;
+}
+const SECTION_WORDS = {}; SECTION_RULES.forEach((r) => (SECTION_WORDS[r[0]] = (SECTION_WORDS[r[0]] || r[0]) + ' ' + r[1]));
+
+// ---------- sizes: 1/2 = .5 = 0.5 = 0.50, 1-1/4 = 1 1/4 = 1.25 ----------
+const SIZE_RE = /(\d+)(?:\s*-\s*|\s+)(\d+)\/(\d+)|(\d+)\/(\d+)|(\d*)\.(\d+)|(\d+)/g;
+const isFrac = (a, b) => [2, 4, 8, 16, 32, 64].includes(+b) && a % 2 === 1 && +a < +b; // 1/2 yes, 12/2 wire and 2/0 no
+const INCH = /^\s*(?:["”″]|''|-?\s?in(?:ch(?:es)?)?\b)/i;
+const plainText = (t) => String(t || '').replace(/(\d?)\s*([½¼¾])/g, (m, w, f) => (w ? w + '-' : ' ') + { '½': '1/2', '¼': '1/4', '¾': '3/4' }[f]);
+// calls size(value, text) for real sizes (fraction, decimal or marked inches), whole(n) for other plain numbers; returns the text that is left
+function readSizes(t, size, whole) {
+  return t.replace(SIZE_RE, (m, w, a, b, c, d, i, f, n, at) => {
+    const before = t[at - 1] || '', after = t.slice(at + m.length), inch = INCH.test(after);
+    if (b) { if (!isFrac(a, b)) return m; if (/[a-z]/i.test(before)) size(a / b); else size(+w + a / b); return ' '; }
+    if (d) { if (!isFrac(c, d)) return m; size(c / d); return ' '; }
+    if (f) { const v = +('0' + i + '.' + f); size(v); return ' '; }
+    if (/[a-z]/i.test(before) && !inch) return m;
+    if (inch) size(+n); return whole(+n, n, inch) ? ' ' : m;
+  });
+}
+const sizeMemo = new Map();
+function sizesIn(text) {
+  let r = sizeMemo.get(text); if (r) return r;
+  r = { sizes: new Set(), wholes: new Set() }; const list = [];
+  readSizes(plainText(text), (v) => { r.sizes.add(v); list.push(v); }, (v) => { r.wholes.add(v); });
+  r.first = list.length ? list[0] : Infinity;
+  if (sizeMemo.size > 5000) sizeMemo.clear();
+  sizeMemo.set(text, r); return r;
+}
+// "breakers" also finds "breaker"; "switches" finds "switch"
+const wordForms = (w) => [w].concat(w.length > 3 && w.endsWith('s') ? [w.slice(0, -1)] : [], w.length > 4 && w.endsWith('es') ? [w.slice(0, -2)] : []);
+// Turns what was typed into a test: fits(name, everything else to look in, code, short words must be whole words)
+function searchFor(q) {
+  const sizes = [], wholes = [];
+  let t = plainText(q).toLowerCase().trim()
+    .replace(/\band a half\b/g, '1/2').replace(/\band a quarter\b/g, '1/4').replace(/\bthree[ -]quarters?\b/g, '3/4').replace(/\bhalf\b/g, '1/2').replace(/\bquarter\b/g, '1/4')
+    .replace(/(\d)\s+and\s+(\d+\/\d)/g, '$1-$2').replace(/\.(?=\s|$)/g, '');
+  t = readSizes(t, (v) => sizes.push(v), (v, raw, inch) => { if (!inch) wholes.push([v, raw]); return true; });
+  if (sizes.length) t = t.replace(/["”″]|(^|\s)-?(in|inch|inches)\b/g, ' ');
+  const words = t.split(/\s+/).map((w) => w.replace(/^[#,-]+|,+$/g, '')).filter(Boolean);
+  return {
+    any: !!(sizes.length || wholes.length || words.length), short: words.some((w) => /^[a-z]{1,2}$/.test(w)),
+    fits(name, more, code, strict) {
+      const z = sizesIn(name), all = (name + ' ' + more).toLowerCase(), c = String(code || '').toLowerCase();
+      return sizes.every((v) => z.sizes.has(v)) &&
+        wholes.every(([v, raw]) => z.wholes.has(v) || (raw.length > 1 && all.includes(raw))) &&
+        words.every((w) => (strict && /^[a-z]{1,2}$/.test(w) ? new RegExp('(^|[^a-z0-9])' + w + 's?($|[^a-z])').test(all) || new RegExp('^' + w + '(\\d|$)').test(c)
+          : /^\d+\/\d+$/.test(w) ? new RegExp('(^|\\D)' + w + '(\\D|$)').test(all) : wordForms(w).some((f) => all.includes(f))));
+    },
+  };
+}
+const itemText = (it) => [it.code, ...(it.old_codes || []), it.loc, SECTION_WORDS[sectionOf(it)] || sectionOf(it)].filter(Boolean).join(' ');
+function findItems(list, q) {
+  const s = searchFor(q); if (!s.any) return list;
+  const run = (strict) => list.filter((it) => s.fits(it.name, itemText(it), it.code, strict));
+  const hit = run(true); return hit.length || !s.short ? hit : run(false);
+}
+// Inside a section: PVC first, schedule 80 after 40, then by size, then by code
+const is80 = (it) => /sch\w*[ -]*80/i.test(it.name) || /^cond80\d/i.test(it.code);
+const inOrder = (a, b) => (/pvc/i.test(b.name) - /pvc/i.test(a.name)) || (is80(a) - is80(b)) || (sizesIn(a.name).first === sizesIn(b.name).first ? 0 : sizesIn(a.name).first - sizesIn(b.name).first) || a.code.localeCompare(b.code, undefined, { numeric: true });
+function bySection(list) {
+  const m = new Map(SECTIONS.map((s) => [s, []])); list.forEach((it) => m.get(sectionOf(it)).push(it));
+  return [...m].filter(([, l]) => l.length).map(([s, l]) => [s, l.sort(inOrder)]);
+}
+
 // ---------- data ----------
 const cfg = window.WAREHOUSE_CONFIG || {};
 let sb = null, me = null, myName = '';
@@ -255,6 +429,7 @@ const newPerson = () => ({ name: '', email: '', role: 'staff', pass: '' });
 const S = { screen: 'home', sel: 'out', mode: null, target: null, jobId: null, supplier: '', po: '', cart: [], jobQ: '', catQ: '', catOpen: null, catEdit: null, lowOnly: false,
   kind: 'job', fromJobs: false, fromUnknown: null, retTo: null, nm: { name: '', size: null, unit: 'pcs', shelf: '', code: null }, jb: { name: '', addr: '', shelf: '', code: null },
   printed: false, saved: null, lastBatch: null, doneJob: null, doneLines: [], delArm: false, exported: null, busy: false, unknown: null, job: null, recent: [], fromCam: false,
+  histQ: '', histKind: 'all', histMax: 60, histFrom: null,
   adding: false, np: newPerson(), added: null, person: null, ed: { name: '', role: 'staff', pass: '' }, teamErr: '' };
 
 const byCode = (c) => { const k = String(c || '').trim().toUpperCase(); if (!k) return null; return items.find((i) => i.code.toUpperCase() === k) || items.find((i) => (i.old_codes || []).some((o) => String(o).toUpperCase() === k)) || null; };
@@ -273,7 +448,7 @@ async function fetchAll(table, cols, build) {
   }
   return out;
 }
-async function loadItems() { items = await fetchAll('items', 'id,name,code,old_codes,qb,price,cost,unit,loc,qty,min_qty', (q) => q.order('code')); }
+async function loadItems() { items = await fetchAll('items', 'id,name,code,old_codes,qb,price,cost,unit,cat,loc,qty,min_qty', (q) => q.order('code')); }
 async function loadJobs() { jobs = await fetchAll('jobs', '*', (q) => q.order('created_at', { ascending: false })); }
 async function loadJobTx() { jobTx = jobs.length ? await fetchAll('tx', 'item,code,name,unit,kind,n,cond,job_id', (q) => q.not('job_id', 'is', null)) : []; }
 function jobSummary(jobId) {
@@ -288,7 +463,7 @@ function jobSummary(jobId) {
 const stillOut = (jobId, itemId) => { const r = jobSummary(jobId).find((x) => x.item === itemId); return r ? Math.max(0, r.sent - r.back - r.scrap) : 0; };
 let reloadT = null;
 function liveUpdates() {
-  sb.channel('stock').on('postgres_changes', { event: '*', schema: 'public' }, () => { clearTimeout(reloadT); reloadT = setTimeout(async () => { try { await loadItems(); await loadJobs(); await loadJobTx(); softRender(); } catch (e) {} }, 400); }).subscribe();
+  sb.channel('stock').on('postgres_changes', { event: '*', schema: 'public' }, () => { clearTimeout(reloadT); reloadT = setTimeout(async () => { try { await loadItems(); await loadJobs(); await loadJobTx(); if (S.screen === 'history') await loadHist(true); softRender(); if (S.screen === 'history') drawHist(); } catch (e) {} }, 400); }).subscribe();
 }
 
 // ---------- screens ----------
@@ -309,6 +484,7 @@ function header() {
     job: ['Job folder', job ? job.name : 'Job'],
     catalog: ['Warehouse Stock', S.lowOnly ? 'Low on stock' : 'Material list'],
     settings: ['Warehouse Stock', 'Settings'],
+    history: ['Who did what', 'History'],
   }[S.screen] || ['', ''];
   const back = S.screen !== 'home';
   $('#hdr').innerHTML = (back ? '<button class="back" data-a="back" aria-label="Back">' + ICON.back + '</button>' : '') +
@@ -324,7 +500,7 @@ V.home = () => {
     '<div class="grid2">' + ['receive', 'return', 'out', 'count'].map((k) => '<button class="seg" data-a="sel" data-v="' + k + '" aria-pressed="' + (S.sel === k) + '">' + MODES[k] + '</button>').join('') +
     '<button class="seg" style="grid-column:1/-1" data-a="sel" data-v="label" aria-pressed="' + (S.sel === 'label') + '">New QR label</button></div>' +
     '<button class="big" data-a="go">' + ICON.scan + '<b>' + (S.sel === 'label' ? 'Make a QR label' : 'Start: ' + MODES[S.sel].toLowerCase()) + '</b><span>' + SUBS[S.sel] + '</span></button>' +
-    '<div class="grid2"><button class="tile" data-a="jobs">Jobs<small>' + jobs.length + ' open</small></button><button class="tile" data-a="catalog">Material list<small>' + items.length + ' items</small></button></div>' +
+    '<div class="grid2"><button class="tile" data-a="jobs">Jobs<small>' + jobs.length + ' open</small></button><button class="tile" data-a="catalog">Material list<small>' + items.length + ' items</small></button><button class="tile" style="grid-column:1/-1" data-a="history">History<small>Who did what, and when</small></button></div>' +
     '<button class="row" style="background:#fff;border-top:1px solid var(--line);border-radius:0;min-height:48px;padding:12px 2px 0" data-a="low">' +
     (low ? '<span><b style="color:var(--red)">' + low + ' item' + (low > 1 ? 's' : '') + ' low</b> on stock</span><span class="pill" style="background:var(--y);padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600">Reorder list</span>' : '<span class="note">Nothing is below its minimum.</span><span></span>') + '</button>';
 };
@@ -470,20 +646,21 @@ V.job = () => {
     '<button class="btn red" data-a="deljob">' + (S.delArm ? (S.exported === j.id || !rows.length ? 'Tap again to delete this job' : 'Not downloaded yet. Tap again to delete anyway') : 'Job finished, delete it') + '</button>';
 };
 
-V.catalog = () => '<input class="in" style="border-color:var(--k)" id="catq" data-in="catQ" value="' + esc(S.catQ) + '" placeholder="Search name or code, e.g. 3/4 PVC or PB34" aria-label="Search material" autocomplete="off">' +
+V.catalog = () => '<div class="catbar"><input class="in" style="border-color:var(--k);flex:1;min-width:0" id="catq" data-in="catQ" value="' + esc(S.catQ) + '" placeholder="Search, e.g. 1/2 PVC" aria-label="Search material" autocomplete="off" autocapitalize="none" spellcheck="false">' +
+  '<select class="in" id="jump" aria-label="Jump to a section"><option value="">Jump to</option>' + bySection(items).map(([s, l]) => '<option value="' + esc(s) + '">' + esc(s) + ' (' + l.length + ')</option>').join('') + '</select></div>' +
   (S.lowOnly ? '<button class="link" data-a="alllist">Show all material</button>' : '') + '<div id="catlist" style="display:flex;flex-direction:column;gap:8px">' + V.catRows() + '</div>';
 V.catRows = () => {
-  const words = S.catQ.toLowerCase().split(/\s+/).filter(Boolean);
-  let list = S.lowOnly ? lowItems() : items;
-  if (words.length) list = list.filter((it) => { const t = (it.code + ' ' + it.name + ' ' + (it.old_codes || []).join(' ') + ' ' + (it.loc || '')).toLowerCase(); return words.every((w) => t.includes(w)); });
-  return '<div class="small">' + (words.length ? list.length + ' found' : S.lowOnly ? list.length + ' below their minimum' : 'All ' + list.length + ' items, A to Z by code') + '</div>' +
-    list.slice(0, 60).map((it) => {
+  const searching = !!S.catQ.trim(), list = findItems(S.lowOnly ? lowItems() : items, S.catQ);
+  return '<div class="small">' + (searching ? list.length + ' found' : S.lowOnly ? list.length + ' below their minimum' : 'All ' + list.length + ' items, grouped by part') + '</div>' +
+    (searching && !list.length ? '<p class="note">Nothing found. Try fewer words.</p>' : '') +
+    bySection(list).map(([sec, l]) => '<section data-sec="' + esc(sec) + '"><h3 class="sec">' + esc(sec) + '<small>' + l.length + '</small></h3>' + l.map((it) => {
       const open = S.catOpen === it.id; const low = it.min_qty != null && +it.qty < +it.min_qty;
       let body = '';
       if (open && S.catEdit === it.id) {
         body = '<div style="padding:0 12px 12px;display:flex;flex-direction:column;gap:8px">' +
           [['Name', 'name', it.name], ['Code on label', 'code', it.code], ['Shelf', 'loc', it.loc || ''], ['Counted in', 'unit', it.unit], ['Cost per unit ($)', 'cost', it.cost ?? ''], ['Reorder when below', 'min_qty', it.min_qty ?? '']]
             .map(([l, f, v]) => '<label class="lbl">' + l + '<input class="in" id="ed-' + f + '" value="' + esc(v) + '"' + (f === 'cost' || f === 'min_qty' ? ' inputmode="decimal"' : '') + '></label>').join('') +
+          '<label class="lbl">Section in the list<select class="in" id="ed-cat"><option value="">Automatic: ' + esc(autoSection(it)) + '</option>' + SECTIONS.map((s) => '<option' + (it.cat === s ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></label>' +
           '<div class="grid2"><button class="btn y" data-a="saveedit" data-v="' + it.id + '">Save</button><button class="btn" data-a="canceledit">Cancel</button></div></div>';
       } else if (open) {
         body = '<div style="display:flex;gap:12px;align-items:center;padding:0 12px 12px"><div class="qr">' + qrSvg(it.code, 84) + '</div><div style="font-size:14px;flex:1;display:flex;flex-direction:column;gap:6px">' +
@@ -491,10 +668,95 @@ V.catRows = () => {
           '<div><div class="small">SHELF (WHERE IT IS KEPT)</div><b>' + esc(it.loc || 'Not set') + '</b></div>' +
           '<div><div class="small">COST ' + (!it.unit || it.unit === 'pcs' ? 'EACH' : 'PER ' + esc(it.unit.toUpperCase())) + '</div><b>' + (it.cost != null ? money(it.cost) : 'Not set') + '</b></div>' +
           (it.min_qty != null ? '<div><div class="small">REORDER WHEN BELOW</div><b>' + num(it.min_qty) + '</b></div>' : '') + '</div></div>' +
-          '<div class="grid2" style="padding:0 12px 12px"><button class="btn" data-a="printitem" data-v="' + it.id + '">Print label</button><button class="btn" data-a="edit" data-v="' + it.id + '">Edit</button></div>';
+          '<div class="grid2" style="padding:0 12px 12px"><button class="btn" data-a="printitem" data-v="' + it.id + '">Print label</button><button class="btn" data-a="edit" data-v="' + it.id + '">Edit</button><button class="btn" style="grid-column:1/-1" data-a="itemhist" data-v="' + it.id + '">History: who took it, who stocked it</button></div>';
       }
-      return '<div style="background:var(--g);border-radius:12px;border:2px solid ' + (open ? 'var(--k)' : 'transparent') + '"><button data-a="catopen" data-v="' + it.id + '" style="width:100%;display:flex;gap:10px;align-items:center;text-align:left;background:transparent;border:0;padding:10px 12px;min-height:52px"><span class="mono" style="font-size:15px;min-width:84px">' + esc(it.code) + '</span><span style="flex:1;min-width:0;font-size:15px">' + esc(it.name) + '</span><span style="font-size:14px;font-weight:700;color:' + (low ? 'var(--red)' : 'var(--k)') + '">' + num(it.qty) + '</span></button>' + body + '</div>';
-    }).join('') + (list.length > 60 ? '<p class="note" style="text-align:center">Type to find the rest.</p>' : '');
+      return '<div data-item="' + it.id + '" style="background:var(--g);border-radius:12px;border:2px solid ' + (open ? 'var(--k)' : 'transparent') + '"><button data-a="catopen" data-v="' + it.id + '" style="width:100%;display:flex;gap:10px;align-items:center;text-align:left;background:transparent;border:0;padding:10px 12px;min-height:52px"><span class="mono" style="font-size:15px;min-width:84px">' + esc(it.code) + '</span><span style="flex:1;min-width:0;font-size:15px">' + esc(it.name) + '</span><span style="font-size:14px;font-weight:700;color:' + (low ? 'var(--red)' : 'var(--k)') + '">' + num(it.qty) + '</span></button>' + body + '</div>';
+    }).join('') + '</section>').join('');
+};
+
+// ---------- history (every scan, newest first; reads the tx table) ----------
+let hist = [], histState = 'none', histRun = 0; // histState: none, loading, more (first page is in), ready, error
+const DID = { receive: 'Received', out: 'Checked out', return: 'Returned', count: 'Counted' };
+// recentOnly: re-read just the newest 1000 (after somebody scans or undoes)
+async function loadHist(recentOnly) {
+  if (recentOnly && histState !== 'ready') return;
+  const run = recentOnly ? histRun : ++histRun, size = 1000, seen = new Set(); let rows = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await sb.from('tx').select('id,t,item,code,name,unit,kind,n,after,job,cond,po,by_user,by_name').order('t', { ascending: false }).order('id').range(from, from + size - 1);
+    if (run !== histRun) return;
+    if (error) throw error;
+    data.forEach((r) => { if (!seen.has(r.id)) { seen.add(r.id); rows.push(r); } });
+    const last = data.length < size;
+    if (recentOnly) { if (!last) { const end = data[data.length - 1].t; rows = rows.concat(hist.filter((r) => Date.parse(r.t) <= Date.parse(end) && !seen.has(r.id))); } hist = rows; return; }
+    if (last || rows.length > hist.length) hist = rows;
+    if (last) { histState = 'ready'; return; }
+    histState = 'more'; drawHist();
+  }
+}
+async function openHist(q, from) {
+  histState = 'loading';
+  go({ screen: 'history', mode: null, histQ: q, histKind: 'all', histMax: 60, histFrom: from });
+  try { await loadHist(); } catch (e) { histState = 'error'; }
+  drawHist();
+}
+function drawHist() { if (S.screen === 'history' && $('#histlist')) $('#histlist').innerHTML = V.histRows(); }
+// QuickBooks names like "SQD QO120 SP-120/240V-20A" never say breaker, so say it for them
+const isBreaker = (t) => /\bbreaker|\b(qo|qom|hom)\d{3}|\b(pole|combination) afci|\bsq ?d \d pole/i.test(t);
+function histFind() {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const names = new Map(); hist.forEach((r) => { if (r.by_user && r.by_name && !names.has(r.by_user)) names.set(r.by_user, r.by_name); }); // newest name wins
+  const q = S.histQ.trim().toLowerCase(), find = searchFor(q);
+  const exact = /\d/.test(q) ? byCode(q) : null; // a whole part number means just that part (TA12, not TA120)
+  const out = [];
+  for (const r of hist) {
+    if (S.histKind !== 'all' && r.kind !== S.histKind) continue;
+    const it = byId.get(r.item), who = names.get(r.by_user) || r.by_name || 'No name';
+    if (exact) { if (r.item ? r.item !== exact.id : String(r.code).toUpperCase() !== exact.code.toUpperCase()) continue; }
+    else if (find.any) {
+      const part = [r.name, it && it.name].filter(Boolean).join(' · ');
+      const more = [who, r.by_name, r.code, it && itemText(it), isBreaker(part + ' ' + r.code) ? 'breaker' : ''].filter(Boolean).join(' ');
+      if (!find.fits(part, more, it ? it.code : r.code, false)) continue;
+    }
+    out.push({ ...r, who, code: it ? it.code : r.code, name: it ? it.name : r.name });
+  }
+  return { rows: out, searching: find.any, exact };
+}
+const dayOf = (t) => { const d = new Date(t), y = new Date(); if (d.toDateString() === y.toDateString()) return 'Today'; y.setDate(y.getDate() - 1); return d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); };
+const timeOf = (t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+// Totals for each person in the results: who got the most, and when they last did it
+function histPeople(rows) {
+  const m = new Map();
+  rows.forEach((r) => {
+    const k = r.by_user || r.who; let p = m.get(k); if (!p) m.set(k, p = { who: r.who, last: r.t, kinds: {}, sum: 0 }); // rows are newest first
+    const g = p.kinds[r.kind] || (p.kinds[r.kind] = { times: 0, units: {} }); g.times++;
+    const u = r.unit || 'pcs'; g.units[u] = (g.units[u] || 0) + +r.n; if (r.kind !== 'count') p.sum += +r.n;
+  });
+  return [...m.values()].sort((a, b) => b.sum - a.sum).map((p) => ({ ...p, text: Object.keys(DID).filter((k) => p.kinds[k]).map((k) => DID[k] + ' ' + (k === 'count' ? p.kinds[k].times + (p.kinds[k].times > 1 ? ' times' : ' time') : Object.entries(p.kinds[k].units).map(([u, n]) => num(n) + ' ' + u).join(' + '))).join(' · ') }));
+}
+V.history = () => '<div style="display:flex;gap:8px"><input class="in" style="border-color:var(--k)" id="histq" data-in="histQ" value="' + esc(S.histQ) + '" placeholder="Person, part # or name" aria-label="Search history" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="btn" style="width:auto;min-height:50px;padding:0 14px" data-a="histclear">Clear</button></div>' +
+  '<div class="chips">' + [['all', 'All'], ...Object.entries(DID)].map(([k, l]) => '<button class="chip" style="padding:8px 12px" data-a="histkind" data-v="' + k + '" aria-pressed="' + (S.histKind === k) + '">' + l + '</button>').join('') + '</div>' +
+  '<div id="histlist" style="display:flex;flex-direction:column;gap:8px">' + V.histRows() + '</div>';
+V.histRows = () => {
+  if (histState === 'error') return '<p class="warn">Could not load the history. Check the internet.</p><button class="btn" data-a="histretry">Try again</button>';
+  if (!hist.length) return '<p class="note">' + (histState === 'ready' ? 'Nothing scanned yet. Every scan shows up here by itself.' : 'Loading…') + '</p>';
+  const busy = histState === 'ready' ? '' : '<p class="note">Still loading older history…</p>';
+  const { rows, searching, exact } = histFind();
+  if (!rows.length) return busy || '<p class="note">Nothing found' + (S.histKind === 'all' ? '' : ' under ' + DID[S.histKind]) + '. Try fewer letters.</p>';
+  let h = busy, day = '';
+  if (searching) {
+    const people = histPeople(rows);
+    h += '<div class="table"><div class="h" style="display:flex;justify-content:space-between"><span>' + (exact ? esc(exact.code) + ' totals' : 'Totals for this search') + '</span><span>Last time</span></div>' +
+      people.slice(0, 6).map((p) => '<div class="r" style="display:flex;justify-content:space-between;gap:10px"><span style="min-width:0"><b style="display:block;font-size:16px">' + esc(p.who) + '</b><span style="display:block">' + esc(p.text) + '</span></span><b style="white-space:nowrap">' + esc(dayOf(p.last).replace(/^\w{3}, /, '')) + '</b></div>').join('') + '</div>' +
+      (people.length > 6 ? '<p class="note">And ' + (people.length - 6) + ' more people.</p>' : '');
+  }
+  h += '<div class="small">' + num(rows.length) + (searching || S.histKind !== 'all' ? ' found' : ' scans') + ', newest first</div>';
+  rows.slice(0, S.histMax).forEach((r) => {
+    const d = dayOf(r.t); if (d !== day) { day = d; h += '<div class="lbl" style="margin-top:6px">' + esc(d) + '</div>'; }
+    const where = r.job ? (r.kind === 'receive' || r.kind === 'return' ? ' from ' : r.kind === 'out' ? ' to ' : ' · ') + r.job : '';
+    h += '<div class="row" style="align-items:flex-start;padding:10px 12px"><span style="min-width:0;overflow-wrap:anywhere"><span class="t">' + esc(r.who) + '</span><span style="display:block;font-size:15px">' + esc(r.name) + '</span><span class="s"><span class="mono">' + esc(r.code) + '</span> · ' + DID[r.kind] + (r.cond === 'scrap' ? ' as scrap' : '') + esc(where) + (r.po ? ' · ' + esc(/^po/i.test(r.po) ? r.po : 'PO ' + r.po) : '') + '</span></span>' +
+      '<span style="text-align:right;white-space:nowrap"><b style="display:block;font-size:16px">' + (r.kind === 'out' ? '−' : r.kind === 'count' ? '= ' : '+') + num(r.n) + ' ' + esc(r.unit || '') + '</b><span class="s">' + timeOf(r.t) + '</span></span></div>';
+  });
+  return h + (rows.length > S.histMax ? '<button class="btn" data-a="histmore">Show more</button>' : '');
 };
 
 // ---------- settings + team ----------
@@ -509,22 +771,24 @@ V.settings = () => {
     const body = !open ? '' : '<div style="padding:0 12px 12px;display:flex;flex-direction:column;gap:8px">' +
       '<label class="lbl" for="edn">Name</label><input class="in" id="edn" data-in="ed.name" value="' + esc(S.ed.name) + '" autocomplete="off">' +
       (self ? '' : rolePick('edrole', S.ed.role)) +
-      '<label class="lbl" for="edp">New password <i>(leave blank to keep theirs)</i></label><input class="in" id="edp" data-in="ed.pass" value="' + esc(S.ed.pass) + '" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="At least 6 characters">' +
+      '<label class="lbl" for="edp">New password <i>(leave blank to keep theirs)</i></label><input class="in" id="edp" data-in="ed.pass" value="' + esc(S.ed.pass) + '" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="At least 6 characters">' +
       errLine() + '<div class="grid2"><button class="btn y" data-a="saveperson" ' + dis() + '>Save</button><button class="btn" data-a="person" data-v="' + p.user_id + '">Cancel</button></div>' +
       (self ? '' : '<button class="btn' + (p.active ? ' red' : '') + '" data-a="turnoff" ' + dis() + '>' + (p.active ? 'Turn off ' + esc(p.name) + '\'s login' : 'Turn ' + esc(p.name) + '\'s login back on') + '</button>') + '</div>';
     return '<div style="background:var(--g);border-radius:14px;border:2px solid ' + (open ? 'var(--k)' : 'transparent') + '">' + top + body + '</div>';
   }).join('');
-  if (S.added) h += '<div class="line" style="border-color:var(--grn)"><b>' + esc(S.added.name) + ' is added. Give them this:</b><div style="overflow-wrap:anywhere">' + esc(appUrl()) + '<br>Email: ' + esc(S.added.email) + '<br>Password: <span class="mono">' + esc(S.added.pass) + '</span></div><button class="btn" data-a="copylogin">Copy it to text them</button></div>';
+  if (S.added) h += '<div class="line" id="give" style="border-color:var(--grn)"><b>' + esc(S.added.name) + (S.added.reset ? ' has a new password' : ' is added') + '. Give them this:</b><div style="overflow-wrap:anywhere">' + esc(appUrl()) + '<br>Email: ' + esc(S.added.email) + '<br>Password: <span class="mono">' + esc(S.added.pass) + '</span></div><button class="btn" data-a="copylogin">Copy it to text them</button></div>';
   if (!S.adding) return h + '<button class="btn y" data-a="addperson">Add a person</button>';
   return h + '<div class="line" style="border-color:var(--k);background:#fff"><b style="font-size:18px">Add a person</b>' +
     '<label class="lbl" for="npn">Name</label><input class="in" id="npn" data-in="np.name" value="' + esc(S.np.name) + '" autocomplete="off">' +
     '<label class="lbl" for="npe">Email</label><input class="in" id="npe" type="email" data-in="np.email" value="' + esc(S.np.email) + '" autocomplete="off" autocapitalize="none">' +
     rolePick('nprole', S.np.role) +
-    '<label class="lbl" for="npp">Password</label><input class="in" id="npp" data-in="np.pass" value="' + esc(S.np.pass) + '" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="At least 6 characters">' +
+    '<label class="lbl" for="npp">Password</label><input class="in" id="npp" data-in="np.pass" value="' + esc(S.np.pass) + '" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="At least 6 characters">' +
     errLine() + '<div class="grid2"><button class="btn y" data-a="saveadd" ' + dis() + '>' + (S.busy ? 'Adding…' : 'Add person') + '</button><button class="btn" data-a="canceladd">Cancel</button></div></div>';
 };
 const dis = () => (S.busy ? 'disabled' : '');
 const errLine = () => (S.teamErr ? '<p class="err" role="alert">' + esc(S.teamErr) + '</p>' : '');
+// iPhone keyboards swap in curly quotes and long dashes, or add a space at the end. Password boxes don't, so the two wouldn't match.
+const cleanPw = (v) => String(v).replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\u2014/g, '--').replace(/\u2013/g, '-').replace(/\u2026/g, '...').replace(/\u00A0/g, ' ').trim();
 const appUrl = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 const rolePick = (act, cur) => '<div class="lbl">Role</div><div class="grid2">' + ['staff', 'owner'].map((k) => '<button class="seg" data-a="' + act + '" data-v="' + k + '" aria-pressed="' + (cur === k) + '">' + ROLES[k] + '</button>').join('') + '</div><p class="note">' + (cur === 'owner' ? 'Everything, plus adding and removing people.' : 'Everything except adding and removing people.') + '</p>';
 async function loadTeam() { team = await fetchAll('team', '*', (q) => q.order('active', { ascending: false }).order('name')); }
@@ -550,7 +814,7 @@ async function checkMe() {
 }
 async function kickOut() {
   closeCam(); await sb.auth.signOut({ scope: 'local' });
-  $('#login').style.display = 'flex'; $('#loginmsg').textContent = 'This login is turned off or not on the team. Ask the owner.';
+  $('#login').style.display = 'flex'; $('#loginmsg').textContent = 'Your password is right, but this login is turned off or not on the Team list. Ask the owner to add you in Settings.';
 }
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !me || !teamReady || $('#login').style.display === 'flex') return;
@@ -562,12 +826,13 @@ function render() {
   header();
   const f = V[S.screen] || V.home;
   $('#app').innerHTML = f();
+  document.documentElement.style.setProperty('--hh', $('#hdr').offsetHeight + 'px');
   if (lastScreen !== S.screen) { window.scrollTo(0, 0); lastScreen = S.screen; }
 }
 // re-render after live data changes without stealing focus from a text box
 function softRender() {
   const a = document.activeElement;
-  if (a && a.matches && a.matches('input')) { if (S.screen === 'home') render(); else header(); return; }
+  if (a && a.matches && a.matches('input, select')) { if (S.screen === 'home') render(); else header(); return; }
   render();
 }
 
@@ -579,9 +844,15 @@ document.addEventListener('input', (e) => {
   const v = el.value;
   if (k.includes('.')) { const [o, f] = k.split('.'); S[o][f] = f === 'code' ? v.toUpperCase() : v; if (f === 'name' && o === 'jb') S.jb.code = null; if (o === 'nm' && f === 'name') { S.nm.code = null; S.nm.size = null; } } else S[k] = v;
   if (k === 'jobQ') $('#joblist').innerHTML = (() => { const html = document.createElement('div'); const q = v.trim().toLowerCase(); return V.jobPick(jobs.filter((j) => !q || (j.name + ' ' + j.code + ' ' + (j.addr || '')).toLowerCase().includes(q)).map((j) => '<button class="row" data-a="pickjob" data-v="' + j.id + '"><span><span class="t">' + esc(j.name) + '</span><span class="s mono">' + esc(j.code) + '</span></span></button>').join(''), q); })();
-  if (k === 'catQ') $('#catlist').innerHTML = V.catRows();
+  if (k === 'histQ') { S.histMax = 60; drawHist(); }
+  if (k === 'catQ') { $('#catlist').innerHTML = V.catRows(); window.scrollTo(0, 0); }
   if (k === 'supplier') document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.v === v));
   if (S.screen === 'label') updatePreview(k);
+});
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'jump' || !e.target.value) return;
+  const sec = e.target.value; e.target.blur(); go({ catQ: '', lowOnly: false, catOpen: null, catEdit: null });
+  const el = [...document.querySelectorAll('[data-sec]')].find((x) => x.dataset.sec === sec); if (el) el.scrollIntoView({ block: 'start' });
 });
 function updatePreview(k) {
   const isJob = S.kind === 'job'; const p = isJob ? jobPreview() : matPreview();
@@ -696,9 +967,9 @@ const A = {
     closeCam();
     if (S.screen === 'scan' && S.fromJob) return go({ screen: 'job', job: S.fromJob, mode: null, cart: [], fromJob: null });
     if (S.screen === 'scan' && S.cart.length && !confirmLeave()) return;
-    const to = { setup: 'home', scan: S.mode === 'receive' || S.mode === 'out' || S.mode === 'return' ? 'setup' : 'home', done: 'home', label: S.fromUnknown ? 'scan' : S.fromJobs ? 'jobs' : 'home', saved: 'label', jobs: 'home', job: 'jobs', catalog: 'home', settings: 'home' }[S.screen] || 'home';
+    const to = { setup: 'home', scan: S.mode === 'receive' || S.mode === 'out' || S.mode === 'return' ? 'setup' : 'home', done: 'home', label: S.fromUnknown ? 'scan' : S.fromJobs ? 'jobs' : 'home', saved: 'label', jobs: 'home', job: 'jobs', catalog: 'home', settings: 'home', history: S.histFrom || 'home' }[S.screen] || 'home';
     if (S.screen === 'label' && S.fromUnknown) return go({ screen: 'scan', mode: S.retTo, fromUnknown: null });
-    go({ screen: to, cart: to === 'setup' || to === 'home' ? [] : S.cart, delArm: false, catOpen: null, catEdit: null });
+    go({ screen: to, cart: to === 'setup' || to === 'home' ? [] : S.cart, delArm: false, catOpen: S.screen === 'history' ? S.catOpen : null, catEdit: null });
   },
   home() { go({ screen: 'home', mode: null, cart: [], fromJob: null, fromJobs: false, jobId: null, target: null }); },
   signout: async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); },
@@ -711,7 +982,7 @@ const A = {
   nprole(v) { S.np.role = v; render(); },
   edrole(v) { S.ed.role = v; render(); },
   saveadd: async () => {
-    const p = { ...S.np, name: S.np.name.trim(), email: S.np.email.trim().toLowerCase() };
+    const p = { ...S.np, name: S.np.name.trim(), email: S.np.email.trim().toLowerCase(), pass: cleanPw(S.np.pass) };
     if (await teamDo([['team_add', { p_name: p.name, p_email: p.email, p_role: p.role, p_password: p.pass }]])) go({ adding: false, added: p });
   },
   copylogin: async () => {
@@ -724,9 +995,10 @@ const A = {
   },
   saveperson: async () => {
     const p = team.find((x) => x.user_id === S.person), calls = [];
-    if (S.ed.pass) calls.push(['team_set_password', { p_user: p.user_id, p_password: S.ed.pass }]);
+    const pass = cleanPw(S.ed.pass);
+    if (pass) calls.push(['team_set_password', { p_user: p.user_id, p_password: pass }]);
     calls.push(['team_update', { p_user: p.user_id, p_name: S.ed.name, p_role: S.ed.role, p_active: p.active }]);
-    if (await teamDo(calls)) { toast(S.ed.pass ? 'Saved. Give them the new password.' : 'Saved.'); go({ person: null }); }
+    if (await teamDo(calls)) { toast('Saved.'); go({ person: null, added: pass && p.user_id !== me.id ? { name: S.ed.name.trim(), email: p.email, pass, reset: true } : null }); if (S.added) $('#give').scrollIntoView({ block: 'center' }); }
   },
   turnoff: async () => {
     const p = team.find((x) => x.user_id === S.person);
@@ -778,7 +1050,7 @@ const A = {
     }
     const p = matPreview(); if (p.dis) return; S.busy = true;
     const row = { name: S.nm.name.trim(), code: p.code, unit: S.nm.unit, loc: S.nm.shelf.trim() || null, qty: 0 };
-    const { data, error } = await sb.from('items').insert(row).select('id,name,code,old_codes,qb,price,cost,unit,loc,qty,min_qty').single();
+    const { data, error } = await sb.from('items').insert(row).select('id,name,code,old_codes,qb,price,cost,unit,cat,loc,qty,min_qty').single();
     S.busy = false; if (error) return toast('Not saved: ' + error.message, 5000);
     items.push(data); items.sort((a, b) => a.code.localeCompare(b.code));
     go({ screen: 'saved', saved: data });
@@ -818,6 +1090,12 @@ const A = {
     jobs = jobs.filter((j) => j.id !== S.job); toast('Job deleted.'); go({ screen: 'jobs', job: null, delArm: false });
   },
   catalog() { go({ screen: 'catalog', mode: null, catQ: '', catOpen: null, catEdit: null, lowOnly: false }); },
+  history() { openHist('', 'home'); },
+  itemhist(id) { openHist(items.find((i) => i.id === id).code, 'catalog'); },
+  histkind(v) { go({ histKind: v, histMax: 60 }); },
+  histclear() { go({ histQ: '', histMax: 60 }); $('#histq').focus(); },
+  histmore() { S.histMax += 100; drawHist(); },
+  histretry() { openHist(S.histQ, S.histFrom); },
   low() { go({ screen: 'catalog', mode: null, catQ: '', catOpen: null, catEdit: null, lowOnly: lowItems().length > 0 }); },
   alllist() { go({ lowOnly: false }); },
   catopen(id) { go({ catOpen: S.catOpen === id ? null : id, catEdit: null }); },
@@ -828,10 +1106,11 @@ const A = {
     const it = items.find((i) => i.id === id); const g = (f) => $('#ed-' + f).value.trim();
     const code = g('code').toUpperCase(); if (!g('name') || !code) return toast('Name and code are needed.');
     const other = byCode(code); if (other && other.id !== id) return toast(code + ' is already used by ' + other.name + '.', 4000);
-    const upd = { name: g('name'), code, loc: g('loc') || null, unit: g('unit') || 'pcs', cost: g('cost') === '' ? null : +g('cost'), min_qty: g('min_qty') === '' ? null : +g('min_qty'), updated_at: new Date().toISOString() };
+    const upd = { name: g('name'), code, loc: g('loc') || null, cat: g('cat') || null, unit: g('unit') || 'pcs', cost: g('cost') === '' ? null : +g('cost'), min_qty: g('min_qty') === '' ? null : +g('min_qty'), updated_at: new Date().toISOString() };
     if (code !== it.code) upd.old_codes = [...new Set([...(it.old_codes || []), it.code])].filter((c) => c !== code);
     const { error } = await sb.from('items').update(upd).eq('id', id); if (error) return toast('Not saved: ' + error.message, 5000);
     Object.assign(it, upd); toast(code !== it.code ? 'Saved. Old labels still scan.' : 'Saved.'); go({ catEdit: null });
+    const row = document.querySelector('[data-item="' + id + '"]'); if (row) row.scrollIntoView({ block: 'center' }); // it may have moved to another section
   },
 };
 function confirmLeave() { return confirm('Leave without saving these ' + S.cart.length + ' scanned items?'); }
@@ -863,9 +1142,13 @@ $('#showpw').addEventListener('click', () => { const i = $('#pw'), show = i.type
 $('#loginform').addEventListener('submit', async (e) => {
   e.preventDefault(); const msg = $('#loginmsg'), btn = $('#loginbtn');
   msg.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
-  let error; try { ({ error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value })); } catch (x) { error = x; }
+  const pw = $('#pw').value, email = $('#em').value.trim();
+  let error; try {
+    ({ error } = await sb.auth.signInWithPassword({ email, password: pw }));
+    if (error && error.message === 'Invalid login credentials' && cleanPw(pw) && cleanPw(pw) !== pw) ({ error } = await sb.auth.signInWithPassword({ email, password: cleanPw(pw) }));
+  } catch (x) { error = x; }
   btn.disabled = false; btn.textContent = 'Sign in';
-  if (error) { msg.textContent = error.message === 'Invalid login credentials' ? 'Wrong email or password.' : error.message; return; }
+  if (error) { msg.textContent = error.message === 'Invalid login credentials' ? 'Wrong email or password. Tap Show to check the password. Capital letters count.' : error.message; return; }
   $('#pw').value = ''; $('#login').style.display = 'none'; start();
 });
 start();
